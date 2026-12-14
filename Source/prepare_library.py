@@ -10,8 +10,26 @@ def build_library(repo, compile_cs):
     # LocalDeviceDetector is compiled into TvService. The original detector
     # and DRI network-tuner implementation are unreachable in this product.
     sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in ET.parse(proj).findall('.//{*}Compile')]
-    sources=[p for p in sources if '/Implementations/Dri/' not in p.as_posix()
-             and p != lib/'Implementations/DeviceDetector.cs']
+    sources=[p for p in sources if '/Implementations/Dri/' not in p.as_posix()]
+    # The optional internal BDA network provider still calls these two static
+    # logging helpers. Retain them verbatim, without UPnP discovery code.
+    detector=lib/'Implementations/DeviceDetector.cs'
+    original=detector.read_text(encoding='utf-8-sig')
+    header=original[:original.index('using System;')]
+    start=original.index('    #region MP network provider only')
+    end=original.index('    #region UPnP device detection',start)
+    detector.write_text(header+'''using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using TvLibrary.Interfaces;
+
+namespace TvLibrary.Implementations
+{
+  public static class DeviceDetector
+  {
+'''+original[start:end]+'''  }
+}
+''',encoding='utf-8-sig')
     ca=lib/'Implementations/DVB/ConditionalAccess'
     def patch(path, old, new):
         s=path.read_text(encoding='utf-8-sig')
