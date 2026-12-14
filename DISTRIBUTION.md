@@ -8,6 +8,9 @@ This source tree contains build scripts, modifications, application source and n
 - [MediaPortal PVR client](https://github.com/kodi-pvr/pvr.mediaportal.tvserver), Live555, [Kodi headers](https://github.com/xbmc/xbmc) and [TinyXML](https://github.com/robotology-dependencies/tinyxml) are pinned in build.py. PVR/prepare.py applies the client changes and copies the client, Live555 and TinyXML licences.
 - Castle Core 5.1.1 and log4net 2.0.14 notices are in [Notices](Notices). The full prebuilt input list is in [runtime.sha256](runtime.sha256).
 
+- [Runtime source and licensing inventory](THIRD_PARTY.md) identifies versions, exact upstream binary matches, and remaining verification items.
+- Tuning data is built directly from pinned upstream source instead of redistributing the original bundled ProgramData.zip. The Gentle.NET LGPL-2.1 text is now included.
+
 ## Binary distribution
 
 This source preview does not include a public binary release. Before distributing a compiled package, verify the terms of all supplied components, including native filters and tuning data. The SQLite-only business-layer rebuild requires Windows compilation and runtime/EPG regression testing before binary distribution. Include the required attribution, matching source, build instructions and notices for the actual versions shipped. The optional KNC driver is user-supplied and excluded.

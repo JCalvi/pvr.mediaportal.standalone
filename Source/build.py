@@ -45,6 +45,8 @@ shared='TvControl.dll TvLibrary.Interfaces.dll Gentle.Common.dll TVDatabase.dll 
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)/'service'
     prepare(args.mp1_source.resolve(),folder)
+    from prepare_tuning import build_tuning
+    build_tuning(args.mp1_source.resolve(), engine/'Tuning.zip')
     from prepare_business import build_business
     build_business(args.mp1_source.resolve(), Path(tmp)/'business', compile_cs)
     from prepare_library import build_library

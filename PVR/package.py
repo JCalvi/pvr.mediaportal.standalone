@@ -19,9 +19,12 @@ assert manifest.getroot().get('id')==addon.name
 assert manifest.getroot().get('name')=='MediaPortal PVR Standalone Client'
 shutil.copytree(root/'Notices',addon/'Notices')
 shutil.copy(root/'LICENSE',addon)
+shutil.copy(root/'DISTRIBUTION.md',addon)
+shutil.copy(root/'THIRD_PARTY.md',addon)
+shutil.copy(root/'BUILDING.md',addon)
 shutil.copy(root/'PVR/README.md',addon)
 files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
-files+=['TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
+files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
     for name in sorted(files):

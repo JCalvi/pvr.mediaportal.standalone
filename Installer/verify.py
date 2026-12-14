@@ -69,6 +69,10 @@ with sqlite3.connect((engine/'Empty.tve3').as_uri()+'?mode=ro&immutable=1',uri=T
         require(db.execute('select count(*) from '+table).fetchone()==(0,), 'Seed contains '+table)
 with zipfile.ZipFile(engine/'Tuning.zip') as z:
     require(z.testzip() is None,'Tuning data damaged')
+    names = z.namelist()
+    require(len(names) == len(set(names)), 'Duplicate tuning file')
+    require('xmltv/xmltv.dtd' in names and any(n.startswith('TuningParameters/dvbt/') for n in names), 'Missing tuning definitions')
+    require(all(n.startswith('TuningParameters/') or n == 'xmltv/xmltv.dtd' for n in names), 'Unexpected legacy tuning data')
 if len(sys.argv)>1:
     unpacked=Path(sys.argv[1])
     files={p.relative_to(root) for p in engine.rglob('*') if p.is_file()}
