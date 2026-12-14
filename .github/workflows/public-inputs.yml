@@ -26,4 +26,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2-inputs" "$env:RUNNER_TEMP\mp2-extract"
+      - name: Build and smoke-test from publicly recoverable inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install dnfile==0.18.0 dncil==1.0.2
+          python build.py 21 "$env:RUNNER_TEMP\mp2-inputs"
+          python PVR/smoke.py native
       # No binary upload or release until redistribution review is complete.

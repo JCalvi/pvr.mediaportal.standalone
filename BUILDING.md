@@ -14,6 +14,6 @@ Use 22 in a separate checkout for Piers. The build fetches pinned upstream sourc
 
 The Windows integration smoke test requires a disposable GitHub-hosted runner and an empty engine profile. Test tuning, channel changes, pausing, playback after configuration and a short recording on physical hardware before relying on timers.
 
-## Public input recovery (experimental)
+## Public input recovery
 
-`python Source/recover_inputs.py D:\\BuildInputs\\MP2-Server D:\\BuildInputs\\ExtractWork` attempts to recover the identical inputs from the official MP2.5 .NET Framework release, using WiX bundle extraction and lessmsi without installing the product. Every selected file must match the pinned SHA-256 before use. This path is not yet verified and does not establish redistribution rights. Use a disposable build machine.
+`python Source/recover_inputs.py D:\\BuildInputs\\MP2-Server D:\\BuildInputs\\ExtractWork` attempts to recover the identical inputs from the official MP2.5 .NET Framework release, using WiX bundle extraction and lessmsi without installing the product. Every selected file must match the pinned SHA-256 before use. The [public input recovery workflow](https://github.com/JCalvi/pvr.mediaportal.standalone/actions/runs/49240876657) verified every required input from the official MP2.5 release. Both the complete release archive and selected input files are now SHA-256 pinned. This establishes provenance and reproducible inputs, not redistribution clearance. Use a disposable build machine.

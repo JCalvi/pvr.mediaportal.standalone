@@ -130,6 +130,11 @@ namespace TvLibrary.Implementations
     block=s[a:s.index(end,a)+len(end)]
     patch(source,block,'          if (KNCAPI.CanProbe(tunerFilter))\n          {\n'+
           '\n'.join('  '+line for line in block.splitlines())+'\n          }')
+    # The only WebEPG dependency is a small dish.xml profile reader for DVB-S.
+    # Compile that GPL source directly; keep the satellite motor settings.
+    profile='TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode/Xml.cs'
+    subprocess.run(['git','-C',str(repo),'sparse-checkout','add','TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode'],check=True)
+    sources.append(repo/profile)
     compile_cs('TVLibrary.dll',sources,
-        'Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll WebEPG.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
+        'Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
         'System.Data System.Drawing System.Management System.Windows.Forms System.Xml',['-unsafe'])

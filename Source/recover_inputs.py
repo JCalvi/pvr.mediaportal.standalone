@@ -48,7 +48,7 @@ def main():
     dest.mkdir(parents=True)
     mp2 = work / 'MediaPortal2-2.5.zip'
     less = work / 'lessmsi.zip'
-    download(MP2_URL, mp2, 223135428)
+    download(MP2_URL, mp2, 223135428, '165045043c5e3e914c8c56335091adc8a6993c83566f6c0b718e93069da8b94a')
     download(LESSMSI_URL, less, 742702, LESSMSI_SHA256)
     with zipfile.ZipFile(mp2) as archive:
         archive.extractall(work / 'bundle')

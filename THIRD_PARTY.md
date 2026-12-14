@@ -66,6 +66,10 @@ Exact matches establish provenance, not necessarily redistribution rights or cor
 
 The actual managed assembly reference graph showed no assembly referencing HttpServer.dll. UPnP, Microsoft OWIN and MediaPortal.Utilities were retained solely by the unused DRI network tuner implementation in TVLibrary. This implementation and its conditional-access branches are now excluded; local Windows BDA detection remains in LocalDeviceDetector. DXErr9 was only imported by HResult for diagnostic text, now replaced with DirectShow/.NET error text. The XMLTV importer now uses .NET Framework ZIP extraction instead of Ionic.Zip. The nine removed assemblies are rejected by package checks. These changes need a fresh Windows build and regression tests; the observations above describe the earlier package.
 
+WebEPG.dll is no longer required: the original GPL Xml profile reader is compiled into TVLibrary, preserving satellite dish/DiSEqC settings without the unused web EPG engine. This is pending compilation testing.
+
+The official MP2.5 release archive (SHA-256 165045043c5e3e914c8c56335091adc8a6993c83566f6c0b718e93069da8b94a) was extracted without running its installer. The public input-recovery workflow 49240876657 verified the exact SHA-256 of every then-required file, including the WinForms resource inputs.
+
 ## Validation status
 
 Both Kodi versions of the SQLite-only candidate compiled and passed engine startup/shutdown, configuration startup, loopback socket and backend protocol smoke tests. The private artifacts have been retained for the owner to test. A real tuner, EPG import and recording test is still required. This audit does not authorize a public binary release until the remaining source/licence issues are resolved.
