@@ -1,0 +1,99 @@
+"""Build a local-only KodiTV client from pinned upstream code."""
+from pathlib import Path
+import re, shutil, sys, xml.etree.ElementTree as ET
+base=Path(__file__).resolve().parent
+src=Path(sys.argv[1]).resolve()
+sdk=Path(sys.argv[2]).resolve()/'xbmc/addons/kodi-dev-kit/include'
+tiny=Path(sys.argv[3]).resolve()
+out=Path(sys.argv[4]).resolve()
+out.mkdir(parents=True)
+shutil.copytree(src/'src',out/'src')
+shutil.copy(base/'LocalEngine.cpp',out/'src')
+cmake=(src/'CMakeLists.txt').read_text()
+cmake=cmake[cmake.index('set(LIVE555_INCLUDE_DIR'):cmake.index('build_addon(')]
+cmake=cmake[:cmake.index('if(WIN32)\n# Misc files')]+cmake[cmake.index('# TSReader sources'):]
+(out/'CMakeLists.txt').write_text(f'''cmake_minimum_required(VERSION 3.18)
+project(KodiTV LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(KODI_INCLUDE_DIR "{sdk.as_posix()}/kodi")
+set(TINYXML_INCLUDE_DIR "{tiny.as_posix()}")
+'''+cmake+'''
+add_library(pvr.mediaportal.standalone SHARED ${MPTV_SOURCES} src/LocalEngine.cpp
+  ${TINYXML_INCLUDE_DIR}/tinyxml.cpp ${TINYXML_INCLUDE_DIR}/tinyxmlerror.cpp
+  ${TINYXML_INCLUDE_DIR}/tinystr.cpp ${TINYXML_INCLUDE_DIR}/tinyxmlparser.cpp)
+target_compile_definitions(pvr.mediaportal.standalone PRIVATE BUILD_KODI_ADDON TARGET_WINDOWS TARGET_WINDOWS_DESKTOP
+  TIXML_USE_STL NOMINMAX _CRT_SECURE_NO_WARNINGS _SILENCE_CXX17_ITERATOR_BASE_CLASS_DEPRECATION_WARNING
+  ADDON_GLOBAL_VERSION_GENERAL_USED ADDON_GLOBAL_VERSION_GUI_USED ADDON_GLOBAL_VERSION_FILESYSTEM_USED
+  ADDON_GLOBAL_VERSION_TOOLS_USED ADDON_GLOBAL_VERSION_NETWORK_USED ADDON_INSTANCE_VERSION_PVR_USED)
+target_link_libraries(pvr.mediaportal.standalone PRIVATE ws2_32)
+target_compile_options(pvr.mediaportal.standalone PRIVATE /MP /utf-8)
+''')
+def edit(name,*changes):
+    p=out/'src'/name
+    s=p.read_text(encoding='utf-8-sig')
+    for old,new in changes:
+        if s.count(old)!=1: raise ValueError((name,old))
+        s=s.replace(old,new)
+    p.write_text(s,encoding='utf-8')
+edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine();'),
+     ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
+    if (!port) return ADDON_STATUS_UNKNOWN;
+    CSettings::Get().SetLocalPort(port);'''),
+     ('Creating MediaPortal PVR-Client','Creating KodiTV PVR client'))
+edit('settings.h',('  bool Load();','  bool Load();\n  void SetLocalPort(int port) { m_szHostname = "127.0.0.1"; m_iPort = port; }'))
+p=out/'src/settings.cpp'
+s=p.read_text()
+s=s[:s.index('  if (kodi::addon::CheckSettingString("host"')]+s[s.index('  /* Read setting "timeout"'):]
+s=s[:s.index('  if (settingName == "host")')]+s[s.index('  else if (settingName == "ftaonly")'):].replace('else if','if',1)
+p.write_text(s)
+edit('pvrclient-mediaportal.h',('  ADDON_STATUS TryConnect();','''  ADDON_STATUS TryConnect();
+  PVR_ERROR CallSettingsMenuHook(const kodi::addon::PVRMenuhook&) override;'''))
+edit('pvrclient-mediaportal.cpp',
+     ('#include <kodi/General.h>', '#include <kodi/General.h>\n#include <algorithm>\n#include <kodi/gui/dialogs/Select.h>'),
+    ('  m_iCurrentChannel        = -1;', '''  AddMenuHook(kodi::addon::PVRMenuhook(1, 30991, PVR_MENUHOOK_SETTING));
+  AddMenuHook(kodi::addon::PVRMenuhook(2, 30992, PVR_MENUHOOK_SETTING));
+  AddMenuHook(kodi::addon::PVRMenuhook(3, 30993, PVR_MENUHOOK_SETTING));
+  m_iCurrentChannel        = -1;'''),
+     ('cPVRClientMediaPortal::~cPVRClientMediaPortal()', (base/'GroupPicker.inc').read_text(encoding='utf-8')+'\ncPVRClientMediaPortal::~cPVRClientMediaPortal()'),
+     ('// Wait for 1 minute before re-trying\n      std::this_thread::sleep_for(std::chrono::milliseconds(60000));','''// Keep disconnect responsive if the local server restarts.
+      for (int i=0; i<20 && m_running; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));'''))
+package=out/'pvr.mediaportal.standalone'
+assets=src/'pvr.mediaportal.tvserver'
+shutil.copytree(assets/'resources',package/'resources')
+shutil.copy(src/'LICENSE.md',package/'PVR-LICENSE.md')
+shutil.copy(src/'src/lib/live555/liveMedia/COPYING',package/'Live555-LICENSE.txt')
+shutil.copy(base/'Configure.cmd',package)
+shutil.copy(tiny/'readme.txt',package/'TinyXML.txt')
+p=package/'resources/settings.xml'
+xml=ET.parse(p)
+for group in xml.iter('group'):
+    for setting in list(group):
+        if setting.get('id') in ['host','port']:
+            group.remove(setting)
+        elif setting.get('id') in ['tvgroup','radiogroup']:
+            setting.set('help','30996')
+xml.write(p,encoding='utf-8',xml_declaration=True)
+po=package/'resources/language/resource.language.en_gb/strings.po'
+with po.open('a',encoding='utf-8') as f:
+    f.write('\n\nmsgctxt "#30991"\nmsgid "Configure standalone TV"\nmsgstr ""\n')
+    for label, message in enumerate(['Standalone TV – Choose TV group', 'Standalone TV – Choose radio group',
+                                     'All channels (no filter)', 'Could not load channel groups',
+                                     'Choose a group under PVR & Live TV > General > Client specific settings, or enter names separated by semicolons here.'], 30992):
+        f.write(f'\nmsgctxt "#{label}"\nmsgid "{message}"\nmsgstr ""\n')
+versions=(sdk/'kodi/versions.h').read_text()
+def define(key):
+    return re.search(r'#define\s+'+key+r'\s+"([^"]+)"',versions)[1]
+addon=ET.Element('addon',{'id':'pvr.mediaportal.standalone','name':'MediaPortal PVR Standalone Client','version':'1.0.0','provider-name':'JCalvi'})
+req=ET.SubElement(addon,'requires')
+for dep in ['GLOBAL_VERSION_'+k for k in ['MAIN','GENERAL','GUI','FILESYSTEM','NETWORK','TOOLS']]+['INSTANCE_VERSION_PVR']:
+    name='ADDON_'+dep
+    ET.SubElement(req,'import',addon=define(name+'_XML_ID'),version=define(name))
+ET.SubElement(addon,'extension',point='kodi.pvrclient',library_windows='pvr.mediaportal.standalone.dll')
+meta=ET.SubElement(addon,'extension',point='xbmc.addon.metadata')
+ET.SubElement(meta,'platform').text='windows-x86_64'
+ET.SubElement(meta,'summary',lang='en_GB').text='Live TV and recordings with a built-in Windows TV server'
+ET.SubElement(meta,'description',lang='en_GB').text='Independent project by JCalvi. Starts a local TV engine automatically. Use Configure standalone TV in PVR client-specific settings to scan channels.'
+ET.SubElement(meta,'license').text='GPL-3.0-or-later and bundled third-party licences'
+ET.indent(addon)
+ET.ElementTree(addon).write(package/'addon.xml',encoding='utf-8',xml_declaration=True)

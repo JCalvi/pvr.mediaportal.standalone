@@ -1,0 +1,58 @@
+"""Verify the native library and produce one Kodi-installable ZIP."""
+from pathlib import Path
+import ctypes,hashlib,shutil,subprocess,sys,zipfile,xml.etree.ElementTree as ET
+root=Path(__file__).resolve().parents[1]
+folder=Path(sys.argv[1]).resolve()
+addon=folder/'pvr.mediaportal.standalone'
+lib=addon/'pvr.mediaportal.standalone.dll'
+shutil.copy(folder/'build/Release'/lib.name,lib)
+dll=ctypes.CDLL(str(lib))
+assert dll.ADDON_Create
+dll.ADDON_GetTypeVersion.restype=ctypes.c_char_p
+api=dll.ADDON_GetTypeVersion(107).decode()
+manifest=ET.parse(addon/'addon.xml')
+assert api==manifest.find(".//import[@addon='kodi.binary.instance.pvr']").get('version')
+assert api=={'21':'8.3.0','22':'9.2.0'}[sys.argv[2]]
+engine=root/'Engine'
+shutil.copy(engine/'KodiTV.Bundle.exe',addon)
+assert manifest.getroot().get('id')==addon.name
+assert manifest.getroot().get('name')=='MediaPortal PVR Standalone Client'
+shutil.copytree(root/'Notices',addon/'Notices')
+shutil.copy(root/'LICENSE',addon)
+shutil.copy(root/'PVR/README.md',addon)
+files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
+files+=['TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
+with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
+    z.write(root/'Settings.config','Settings.config')
+    for name in sorted(files):
+        assert (engine/name).resolve().is_relative_to(engine) and Path(name).suffix.lower() not in ['.s3db','.log','.vbs']
+        z.write(engine/name,'Engine/'+name)
+# Inspect the actual payload, including subdirectories, before staging it.
+excluded=set('kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
+with zipfile.ZipFile(addon/'runtime.dat') as payload:
+    assert 'Engine/TVLibrary.dll' in payload.namelist()
+    assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())
+    print('Engine bytes before compression:',sum(i.file_size for i in payload.infolist()))
+subprocess.run([addon/'KodiTV.Bundle.exe','--stage'],check=True,timeout=45)
+dest=Path.home()/'AppData/Local/MPStandalone/Runtime'/hashlib.sha256((addon/'runtime.dat').read_bytes()).hexdigest().upper()
+for name in files:
+    assert (dest/'Engine'/name).read_bytes()==(engine/name).read_bytes(),name
+print('Verified native DLL, API',api,'and staged',len(files),'engine files')
+out=root/'dist'
+out.mkdir(exist_ok=True)
+target=out/('pvr.mediaportal.standalone-'+manifest.getroot().get('version')+'-Kodi'+sys.argv[2]+'-windows-x64.zip')
+with zipfile.ZipFile(target,'w',compression=8) as z:
+    for p in sorted(addon.rglob('*')):
+        if p.is_file():
+            assert p.suffix.lower() not in ('.s3db','.log','.vbs')
+            z.write(p,p.relative_to(folder))
+with zipfile.ZipFile(target) as z:
+    assert z.testzip()==None and 'pvr.mediaportal.standalone/addon.xml' in z.namelist()
+    assert not any(name.lower().endswith('.zip') for name in z.namelist())
+    assert z.read('pvr.mediaportal.standalone/runtime.dat') == (addon/'runtime.dat').read_bytes()
+    installed=folder/'installed'
+    installed.mkdir()
+    z.extractall(installed)
+digest=hashlib.sha256(target.read_bytes()).hexdigest()
+target.with_suffix('.zip.sha256').write_text(digest+'  '+target.name+'\n',encoding='ascii',newline='\n')
+print(target.name,digest)

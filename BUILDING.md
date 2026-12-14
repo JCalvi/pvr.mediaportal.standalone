@@ -1,0 +1,15 @@
+# Building the standalone client
+
+Use a fresh checkout per target. Install Visual Studio 2022 with Desktop development with C++, the .NET Framework 4.8 targeting pack and SDK tools including ResGen, Windows x64 Python 3.12, Git and CMake. Use a disposable Windows build account. Packaging stages a runtime in the current account's local application data.
+
+Supply the original x86 MediaPortal 2.5 Server files locally. The argument must point to the directory containing Plugins/SlimTv.Service3. See [runtime.sha256](runtime.sha256) for the exact inputs. You also need the matching SetupTv.exe and Plugins/XmlTvImport.dll under SlimTv.Service3 for form resources. These inputs are not hosted here. An updated, customised or previously run installation may fail hash checks. Never substitute a personal database or bypass the checks.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install dnfile==0.18.0 dncil==1.0.2
+.\.venv\Scripts\python.exe build.py 21 "D:\BuildInputs\MP2-Server"
+```
+
+Use 22 in a separate checkout for Piers. The build fetches pinned upstream sources, compiles the engine and native client and checks the package. Find the ZIP and SHA-256 file under dist. The expected PVR APIs are 8.3.0 for Omega and 9.2.0 for Piers.
+
+The Windows integration smoke test requires a disposable GitHub-hosted runner and an empty engine profile. Test tuning, channel changes, pausing, playback after configuration and a short recording on physical hardware before relying on timers.

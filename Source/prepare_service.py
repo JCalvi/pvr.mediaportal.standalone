@@ -1,0 +1,115 @@
+"""Prepare a separate KodiTV build of MediaPortal's GPL TV service."""
+from pathlib import Path
+import shutil, subprocess, sys, re
+
+def prepare(repo, out):
+    if subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip() != 'ab977d8b3fc30971b4b1175ee778595e896f45b2':
+        raise ValueError('Use a clean MediaPortal-1 Release_1.32.0 checkout')
+    src=repo/'TvEngine3/TVLibrary/TvService'
+    shutil.copytree(src,out,ignore=shutil.ignore_patterns('bin','obj'))
+    (out/'SolutionInfo.cs').write_bytes(subprocess.check_output(['git','-C',str(repo),'show','HEAD:Common-MP-TVE3/SolutionInfo.cs']))
+    def change(file,old,new):
+        path=out/file
+        text=path.read_text(encoding='utf-8-sig')
+        if text.count(old)!=1: raise ValueError(old)
+        path.write_text(text.replace(old,new), encoding='utf-8-sig')
+    # Retain the thumbnail folder and settings types for recording management.
+    # Generating previews requires an external ffmpeg.exe absent from KodiTV.
+    thumbs=subprocess.check_output(['git','-C',str(repo),'show',
+        'HEAD:TvEngine3/TVLibrary/TvThumbnails/Thumbs.cs']).decode('utf-8-sig')
+    (out/'Thumbs.cs').write_text(thumbs.replace('PathManager.GetDataPath',
+        'Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MPStandalone")'),encoding='utf-8-sig')
+    change('TVController.cs','private ThumbProcessor _thumbProcessor;', '')
+    change('TVController.cs','_thumbProcessor = new ThumbProcessor();','')
+    change('TVController.cs','_thumbProcessor.Start();','')
+    path=out/'TVController.cs'
+    service=path.read_text(encoding='utf-8-sig')
+    a=service.index('//stop the thumbnail processor')
+    b=service.index('//stop the recording scheduler',a)
+    service=service[:a]+service[b:]
+    service=service.replace('_thumbProcessor.GetThumbnailFolder()', 'Thumbs.ThumbnailFolder')
+    if '_thumbProcessor' in service: raise ValueError('Unexpected preview processor dependency')
+    path.write_text(service,encoding='utf-8-sig')
+    # Keep Windows tuner detection and device arrival/removal. The stock
+    # detector also starts SSDP and an HTTP callback server for network OCUR.
+    detector=subprocess.check_output(['git','-C',str(repo),'show',
+        'HEAD:TvEngine3/TVLibrary/TVLibrary/Implementations/DeviceDetector.cs']).decode('utf-8-sig').replace('\r','')
+    def omit(s,first,last):
+        a=s.index(first)
+        return s[:a]+s[s.index(last,a):]
+    detector=omit(detector,'// Used for detecting and communicating with UPnP','// Used for detecting and communicating with devices')
+    detector=omit(detector,'// Setup UPnP device detection.', '// Setup other (BDA')
+    detector=omit(detector,'// Start detecting UPnP devices.', '\n    }')
+    detector=omit(detector,'#region UPnP device detection','#region hardware specific functions')
+    detector='\n'.join(line for line in detector.splitlines() if not line.startswith(('using UPnP.', 'using TvLibrary.Implementations.Dri;')) and
+        not any(call in line for call in ('_knownUpnpDevices.Clear()', '_upnpAgent.Close()', '_upnpControlPoint.Close()')))
+    if 'upnp' in detector.lower() or 'SSDP' in detector: raise ValueError('Unexpected network tuner reference')
+    detector=detector.replace('DeviceDetector','LocalDeviceDetector').replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")')
+    (out/'LocalDeviceDetector.cs').write_text(detector,encoding='utf-8-sig')
+    change('TVController.cs','private DeviceDetector _deviceDetector;', 'private LocalDeviceDetector _deviceDetector;')
+    change('TVController.cs','new DeviceDetector(this)', 'new LocalDeviceDetector(this)')
+    change('Service1.cs','_controller.Init();','''KodiTV.LocalNetwork.BindCallbacks();
+          _controller.Init();''')
+    # Never announce a healthy backend if TVE3 exhausted its retries.
+    change('TVController.cs',r'Log.Write("TvControllerException: {0}\r\n{1}", ex.ToString(), ex.StackTrace);',
+           'Log.Error("TV controller initialization failed: {0}", ex.ToString());')
+    change('TVController.cs','Log.Info("Controller: Failed to initialize TVServer");',
+           'throw new InvalidOperationException("TV controller initialization failed after retries. Check KodiTV.log.");')
+
+    import backports
+    backports.service(repo,out)
+    change("Service1.cs","public int pt_y;","public int pt_y;\n      public int lPrivate;")
+    # Embedded TVE3 must compare plugin requirements to TvService, not the host.
+    # Match the MP2 service calling convention. The compatibility check stays enabled.
+    change('PluginLoader.cs','CompatibilityManager.IsPluginCompatible(t)',
+           'CompatibilityManager.IsPluginCompatible(t, true)')
+    change('PluginLoader.cs','System.IO.Directory.GetFiles("plugins", "*.dll")',
+           'System.IO.Directory.GetFiles(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins"), "*.dll")')
+    shutil.copyfile(Path(__file__).with_name('LocalNetwork.cs'),out/'LocalNetwork.cs')
+    # One local master. Never follow a card or recording to a network controller.
+    for path in out.rglob('*.cs'):
+        text=path.read_text(encoding='utf-8-sig')
+        fixed=text.replace('new VirtualCard(user)', 'new VirtualCard(user, "127.0.0.1")')
+        fixed=fixed.replace('card.RemoteServer = Dns.GetHostName();','card.RemoteServer = "127.0.0.1";')
+        fixed=re.sub(r'RemoteControl\.HostName = [^;\n]+\.ReferencedServer\(\)\.HostName;',
+                     'RemoteControl.HostName = "127.0.0.1";',fixed)
+        if fixed!=text: path.write_text(fixed,encoding='utf-8-sig')
+    path=out/'TVController.cs'
+    text=path.read_text(encoding='utf-8-sig')
+    a=text.index('      if (hostName == "127.0.0.1")')
+    b=text.index('\n    }',a)
+    text=text[:a]+'      return hostName == "127.0.0.1";'+text[b:]
+    a=text.index('        //log all local ip')
+    b=text.index('        //get all registered servers',a)
+    text=text[:a]+text[b:]
+    a=text.index('        string localHostName = Dns.GetHostName();')
+    b=text.index('          if (ipaddress.AddressFamily',a)
+    text=text[:a]+'''        foreach (IPAddress ipaddress in KodiTV.LocalNetwork.StreamingAddresses())
+        {
+'''+text[b:]
+    path.write_text(text.replace('Dns.GetHostName()', '"127.0.0.1"'),encoding='utf-8-sig')
+    change('TVController.cs','string ConnectionLog = connectionString.Remove(connectionString.IndexOf(@"Password=") + 8);','string ConnectionLog = "[local]";')
+    change('Service1.cs','private EventWaitHandle _InitializedEvent;', '''private EventWaitHandle _InitializedEvent;
+    public EventWaitHandle InitializedEvent { get { return _InitializedEvent; } }
+    private readonly ManualResetEvent _stopRequested = new ManualResetEvent(false);
+    public bool RecordingActive() { return _controller != null && _controller.IsAnyCardRecording(); }
+    public void RequestStop() { _stopRequested.Set(); }''')
+    change('Service1.cs','''// Wait for termination
+          while (true)
+          {
+            Thread.Sleep(1000);
+          }''','''// Return through finally and OnStop when the KodiTV host signals exit.
+          _stopRequested.WaitOne();''')
+    change('TVController.cs','dbSettings = _layer.AddCard(device.Name, device.DevicePath, _ourServer);','''dbSettings = _layer.AddCard(device.Name, device.DevicePath, _ourServer);
+        dbSettings.TimeShiftFolder = (string)AppDomain.CurrentDomain.GetData("KodiTV.Buffer");
+        dbSettings.RecordingFolder = (string)AppDomain.CurrentDomain.GetData("KodiTV.Recordings");
+        dbSettings.Persist();''')
+    change('TVController.cs','public void Restart()', '''private string kodiRtspAddress = "127.0.0.1";
+
+    public void Restart()''')
+    change('TVController.cs','_streamer = new RtspStreaming(_ourServer.HostName, _ourServer.RtspPort);','''kodiRtspAddress = "127.0.0.1";
+        _streamer = new RtspStreaming(kodiRtspAddress, _ourServer.RtspPort);''')
+    # Keep the embedded engine independent of installed MP1 configuration.
+    path=out/'TVController.cs'
+    path.write_text(path.read_text(encoding='utf-8-sig').replace('_ourServer.HostName, _streamer.Port','kodiRtspAddress, _streamer.Port').replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")'),encoding='utf-8-sig')
+if __name__=='__main__': prepare(Path(sys.argv[1]),Path(sys.argv[2]))

@@ -1,0 +1,16 @@
+/Engine/
+/upstream/
+/client/
+/tiny/
+/sdk/
+/native/
+/dist/
+/.venv/
+__pycache__/
+*.exe
+*.dll
+*.ax
+*.zip
+*.s3db*
+*.log
+*.vbs

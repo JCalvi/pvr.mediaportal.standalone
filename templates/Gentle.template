@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Gentle.Framework>
+  
+  <Options>
+    
+    <CommandTimeout>30</CommandTimeout>
+    
+    <ConcurrencyControl>false</ConcurrencyControl>
+    
+    <MasterDefinition>Attributes</MasterDefinition>
+    <Analyzer>
+      
+      <Level>OnDemand</Level>
+      
+      <Silent>false</Silent>
+    </Analyzer>
+    <Cache>
+      
+      <DefaultStrategy>Temporary</DefaultStrategy>
+      <CacheStatements>true</CacheStatements>
+      <CacheObjects>true</CacheObjects>
+      
+      <SkipQueryExecution>true</SkipQueryExecution>
+      
+      <UniqingScope>Application</UniqingScope>
+    </Cache>
+    <Logging>
+      
+      <Verbosity>Warning</Verbosity>
+      
+      <Frailty>Warning</Frailty>
+      
+      
+      <Category name="All" enabled="false" />
+      <Category name="StatementExecution" enabled="false" />
+      <Category name="Cache" enabled="false" />
+      <Category name="Metadata" enabled="false" />
+    </Logging>
+  </Options>
+  
+  
+  <DefaultProvider name="SQLite" connectionString="Data Source=UNCONFIGURED;FailIfMissing=true;" />
+  
+  
+  <Providers>
+    
+    
+    
+    
+    
+    
+    
+    <Provider name="SQLite" assembly="Gentle.Provider.SQLite" />
+    
+    
+  </Providers>
+</Gentle.Framework>
