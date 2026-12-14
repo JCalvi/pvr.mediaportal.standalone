@@ -1,50 +1,70 @@
-"""Verify inherited third-party DLLs against exact official NuGet packages.
-
-The MP2 inputs are independently hash-pinned. Do not silently replace a
-mismatched library or infer a matching source version from its filename.
-"""
+"""Fetch version-pinned, signed NuGet packages and verify the staged runtime."""
 import argparse
 import hashlib
-import io
+import json
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import urllib.request
 from zipfile import ZipFile
 
-PACKAGES = [
-    ('castle.core','5.1.1', {'Castle.Core.dll'}),
-    ('castle.windsor','6.0.0', {'Castle.Windsor.dll'}),
-    ('log4net','2.0.14', {'log4net.dll'}),
-    ('system.data.sqlite.core','1.0.108', {'System.Data.SQLite.dll','SQLite.Interop.dll'}),
-]
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('inputs',type=Path)
-    args=p.parse_args()
-    root=Path(__file__).resolve().parents[1]
-    expected={Path(dst).name.lower():(digest,src) for digest,src,dst in
-              (line.split() for line in (root/'runtime.sha256').read_text().splitlines())}
-    unresolved=[]
-    for package,version,names in PACKAGES:
-        url=f'https://api.nuget.org/v3-flatcontainer/{package}/{version}/{package}.{version}.nupkg'
-        with urllib.request.urlopen(url,timeout=90) as response:
-            data=response.read()
-        print(package,version,'nupkg sha256',hashlib.sha256(data).hexdigest(),flush=True)
-        with ZipFile(io.BytesIO(data)) as archive:
-            for name in sorted(names):
-                digest,src=expected[name.lower()]
-                actual=hashlib.sha256((args.inputs/src).read_bytes()).hexdigest()
-                if actual!=digest:
-                    raise ValueError('Wrong inherited input: '+name)
-                candidates=[n for n in archive.namelist() if Path(n).name.lower()==name.lower()]
-                matches=[n for n in candidates if hashlib.sha256(archive.read(n)).hexdigest()==digest]
-                print(name, 'exact matches', matches,flush=True)
-                if not matches:
-                    unresolved.append(name)
-            for n in archive.namelist():
-                if Path(n).name.lower().startswith(('license','notice')):
-                    print('Upstream notice:',n,flush=True)
-    if unresolved:
-        raise ValueError('Package identity not confirmed: '+', '.join(unresolved))
+PACKAGES = (
+    ('castle.core', '5.2.1', 'lib/net462/Castle.Core.dll', 'Castle.Core.dll'),
+    ('castle.windsor', '6.0.0', 'lib/net462/Castle.Windsor.dll', 'Castle.Windsor.dll'),
+    ('log4net', '3.6.0', 'lib/net462/log4net.dll', 'log4net.dll'),
+    ('system.data.sqlite', '2.0.5', 'lib/net471/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
+    ('sourcegear.sqlite3', '3.55.0', 'runtimes/win-x86/native/e_sqlite3.dll', 'e_sqlite3.dll'),
+)
+OUTPUTS = [row[3] for row in PACKAGES]
 
-if __name__=='__main__':
-    main()
+def stage(destination, notices):
+    destination.mkdir(parents=True, exist_ok=True)
+    notices.mkdir(parents=True, exist_ok=True)
+    records = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for package, version, member, target in PACKAGES:
+            filename = f'{package}.{version}.nupkg'
+            path = Path(tmp)/filename
+            url = f'https://api.nuget.org/v3-flatcontainer/{package}/{version}/{filename}'
+            with urllib.request.urlopen(url, timeout=120) as response, path.open('wb') as output:
+                shutil.copyfileobj(response, output)
+            subprocess.run(['dotnet', 'nuget', 'verify', '--all', str(path)], check=True)
+            with ZipFile(path) as archive:
+                if archive.testzip() is not None:
+                    raise ValueError('Damaged package: '+filename)
+                content = archive.read(member)
+                (destination/target).write_bytes(content)
+                for index, name in enumerate(archive.namelist()):
+                    leaf = Path(name).name
+                    if leaf.lower().startswith(('license', 'licence', 'notice', 'copying')) and not name.endswith('/'):
+                        (notices/f'{package}-{version}-{index}-{leaf}').write_bytes(archive.read(name))
+            record = dict(package=package, version=version, member=member, target=target,
+                          package_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                          sha256=hashlib.sha256(content).hexdigest())
+            print(json.dumps(record), flush=True)
+            records.append(record)
+    (notices/'dependency-manifest.json').write_text(json.dumps(records, indent=2)+'\n', encoding='utf-8')
+    verify(destination, notices)
+
+def verify(destination, notices):
+    records = json.loads((notices/'dependency-manifest.json').read_text(encoding='utf-8'))
+    if [(r['package'],r['version'],r['member'],r['target']) for r in records] != list(PACKAGES):
+        raise ValueError('Unexpected dependency manifest')
+    for record in records:
+        if hashlib.sha256((destination/record['target']).read_bytes()).hexdigest() != record['sha256']:
+            raise ValueError('Unexpected dependency bytes: '+record['target'])
+    import struct
+    raw = (destination/'e_sqlite3.dll').read_bytes()
+    pe = struct.unpack_from('<I',raw,60)[0]
+    if raw[:2] != b'MZ' or raw[pe:pe+4] != b'PE\0\0' or struct.unpack_from('<H',raw,pe+4)[0] != 0x14c:
+        raise ValueError('SQLite native DLL is not Windows x86')
+    if list(destination.rglob('SQLite.Interop.dll')):
+        raise ValueError('Obsolete SQLite interop present')
+
+if __name__ == '__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('destination',type=Path)
+    p.add_argument('notices',type=Path)
+    a=p.parse_args()
+    stage(a.destination,a.notices)

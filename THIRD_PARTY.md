@@ -1,3 +1,7 @@
+# 1.0.2 candidate dependency refresh
+
+See DISTRIBUTION.md for the new dependency versions. The audit below records historical 1.0.1 evidence, not validation of 1.0.2. New package signature verification, build, smoke tests, and corresponding-source review must succeed before public release.
+
 # Final 1.0.1 audit update
 
 The historical 1.0.0 audit below is preserved for traceability. Its pending items are superseded by these changes:

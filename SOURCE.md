@@ -1,6 +1,6 @@
 # Corresponding source and build instructions
 
-This is the source map for MediaPortal PVR Standalone Client 1.0.1. The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. The release tag v1.0.1 and the attached source ZIP contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
+This is the source map for MediaPortal PVR Standalone Client 1.0.2. The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. When published, the release tag v1.0.2 and attached source ZIP will contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
 
 | Component | Exact source |
 | --- | --- |
@@ -15,13 +15,13 @@ This is the source map for MediaPortal PVR Standalone Client 1.0.1. The local pr
 | Kodi 22 development kit | https://github.com/xbmc/xbmc/tree/1ca8866afdedd2784a25258988ac11ff9c1ec79b |
 | TinyXML | https://github.com/robotology-dependencies/tinyxml/tree/f83a543bb42d3c75be3b7c1f9f74e1f8d5e6f86a |
 | Microsoft DirectShow sample comparison | https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168 |
-| Castle Core 5.1.1 | https://github.com/castleproject/Core/tree/v5.1.1 |
+| Castle Core 5.2.1 | https://github.com/castleproject/Core/tree/v5.2.1 |
 | Castle Windsor 6.0.0 | https://github.com/castleproject/Windsor/tree/v6.0.0 |
-| Apache log4net 2.0.14 | https://github.com/apache/logging-log4net/tree/rel/2.0.14 |
-| System.Data.SQLite 1.0.108.0, native interop | https://system.data.sqlite.org/home/doc/3e80bcba798c967f/www/downloads.wiki |
+| Apache log4net 3.6.0 | https://release-catalog.apache.org/logging-log4net/3.6.0/index.html |
+| System.Data.SQLite 1.0.208.0, native interop | https://system.data.sqlite.org/home/doc/3e80bcba798c967f/www/downloads.wiki |
 
-For each GitHub tree, use Code → Download ZIP or fetch the specified revision using Git. The build scripts automatically obtain and patch these revisions. The System.Data.SQLite download page provides the version-specific source distributions. The original MP2.5 installer archive is used only to recover the SHA-256-pinned standard dependencies and editable data; Source/recover_inputs.py does not execute that installer.
+For each GitHub tree, use Code → Download ZIP or fetch the specified revision using Git. The build scripts automatically obtain and patch these revisions. The System.Data.SQLite download page provides the version-specific source distributions. The original MP2.5 installer archive is used only to recover the SHA-256-pinned editable data; Source/recover_inputs.py does not execute that installer.
 
-The release's binary assets include this source map, build instructions, notices, and a SOURCE-REVISION.txt identifying the exact local build commit. The corresponding source and build instructions are available free of charge from the indicated locations. No private archive is needed. Users may modify, rebuild, replace or relink the covered components under the applicable licences. No proprietary tuner-driver files are distributed.
+The release's binary assets include this source map, build instructions, notices, and a SOURCE-REVISION.txt identifying the exact local build commit. The corresponding source and build instructions are available free of charge from the indicated locations. No private archive is needed. Exact new SQLite source revisions and native package build provenance must be verified before public release. Users may modify, rebuild, replace or relink the covered components under the applicable licences. No proprietary tuner-driver files are distributed.
 
 If an upstream source URL becomes unavailable, please raise an issue at https://github.com/JCalvi/pvr.mediaportal.standalone/issues so the matching source can be made available.

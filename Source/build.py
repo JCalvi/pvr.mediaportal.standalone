@@ -26,6 +26,8 @@ for line in (root/'runtime.sha256').read_text().splitlines():
     dest=engine/target
     dest.parent.mkdir(exist_ok=True,parents=True)
     shutil.copyfile(path,dest)
+from verify_dependencies import stage
+stage(engine, root/'dependency-notices')
 for path in (root/'templates').iterdir():
     shutil.copyfile(path,engine/path.name)
 
@@ -87,7 +89,21 @@ with tempfile.TemporaryDirectory() as tmp:
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
 # Setup is a remoting client. Only the host may bind the controller endpoint.
+# All managed engine code is rebuilt; redirect any third-party strong-name
+# references to the actual NuGet assembly identity, not the package version.
+import re
 config=(root/'templates/KodiTV.exe.config').read_text()
+for name in ('Castle.Core','Castle.Windsor','log4net','System.Data.SQLite'):
+    env=dict(os.environ, MP_ASSEMBLY=str(engine/(name+'.dll')))
+    identity=subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',
+        "$a=[Reflection.AssemblyName]::GetAssemblyName($env:MP_ASSEMBLY); "
+        "$a.Version.ToString(); [BitConverter]::ToString($a.GetPublicKeyToken()).Replace('-','').ToLowerInvariant()"],
+        env=env,text=True).splitlines()
+    version,token=identity
+    if token:
+        binding=f'<dependentAssembly><assemblyIdentity name="{name}" publicKeyToken="{token}" culture="neutral" /><bindingRedirect oldVersion="0.0.0.0-{version}" newVersion="{version}" /></dependentAssembly>'
+        config=config.replace('</assemblyBinding>',binding+'\n    </assemblyBinding>')
+(engine/'KodiTV.exe.config').write_text(config)
 start=config.index('<system.runtime.remoting>')
 end=config.index('</system.runtime.remoting>')+len('</system.runtime.remoting>')
 (engine/'SetupTv.exe.config').write_text(config[:start]+config[end:])

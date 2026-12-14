@@ -59,6 +59,9 @@ def check_database_dependencies():
             image.close()
     print('Verified no external database-provider assembly references in engine')
 
+sys.path.insert(0,str(root/'Source'))
+from verify_dependencies import verify
+verify(engine,root/'dependency-notices')
 check_database_dependencies()
 check_control('SetupTv.exe',[6,4,0])
 check_control('TvService.exe',[8,58,2])

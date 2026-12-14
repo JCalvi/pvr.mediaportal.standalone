@@ -27,6 +27,10 @@ shutil.copy(root/'SOURCE.md',addon)
 shutil.copy(root/'PVR/README.md',addon)
 files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
 sys.path.insert(0,str(root/'Source'))
+from verify_dependencies import OUTPUTS as DEPENDENCY_OUTPUTS, verify
+verify(engine,root/'dependency-notices')
+shutil.copytree(root/'dependency-notices',addon/'Notices'/'NuGet')
+files += DEPENDENCY_OUTPUTS
 from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
 from build_managed import OUTPUTS as MANAGED_OUTPUTS
@@ -38,7 +42,7 @@ with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
         assert (engine/name).resolve().is_relative_to(engine) and Path(name).suffix.lower() not in ['.s3db','.log','.vbs']
         z.write(engine/name,'Engine/'+name)
 # Inspect the actual payload, including subdirectories, before staging it.
-excluded=set('tsmuxer.ax webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
+excluded=set('sqlite.interop.dll tsmuxer.ax webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
 with zipfile.ZipFile(addon/'runtime.dat') as payload:
     assert 'Engine/TVLibrary.dll' in payload.namelist()
     assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())
