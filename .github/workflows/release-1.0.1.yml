@@ -1,0 +1,82 @@
+name: Publish standalone 1.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.0.1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: standalone-release-1.0.1
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kodi: ['21', '22']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Recover and verify the exact licensed dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2-inputs" "$env:RUNNER_TEMP\mp2-extract"
+          python Source/verify_dependencies.py "$env:RUNNER_TEMP\mp2-inputs"
+      - name: Compile and smoke-test the release package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install dnfile==0.18.0 dncil==1.0.2
+          python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
+          python PVR/smoke.py native
+          $name = "pvr.mediaportal.standalone-1.0.1-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-kodi${{ matrix.kodi }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: standalone-kodi*
+          path: publish
+          merge-multiple: true
+      - name: Verify assets and archive local corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd publish
+          sha256sum -c *.zip.sha256
+          test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 2
+          cd ..
+          git archive --format=zip --prefix=pvr.mediaportal.standalone-1.0.1-source/ --output=publish/pvr.mediaportal.standalone-1.0.1-source.zip HEAD
+          cp SOURCE.md publish/SOURCE.md
+          cd publish
+          sha256sum pvr.mediaportal.standalone-1.0.1-source.zip > pvr.mediaportal.standalone-1.0.1-source.zip.sha256
+      - name: Publish the verified Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.0.1 publish/* --target "$GITHUB_SHA" --title "MediaPortal PVR Standalone Client 1.0.1" --notes "Windows x64 for Kodi 21 Omega and Kodi 22 Piers. SQLite only; native filters and MediaPortal/Gentle libraries rebuilt from public source. Both variants passed automated engine/configuration/backend smoke tests. Physical tuner regression testing of 1.0.1 is still pending. The 1.0.0 preview was successfully tested by the owner. Source ZIP, exact upstream source map, and licence notices are included. See GUIDE.md before migrating; stop any other TV engine using the same tuner." --latest
