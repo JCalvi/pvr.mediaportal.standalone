@@ -9,10 +9,15 @@ parser.add_argument('mp2_server',type=Path)
 parser.add_argument('mp1_source',type=Path)
 parser.add_argument('--compiler',default='csc')
 parser.add_argument('--framework',type=Path,help='Optional .NET Framework 4.8 reference directory')
+parser.add_argument('--filters',type=Path,required=True,help='Source-built x86 native filter directory')
 args=parser.parse_args()
 engine=root/'Engine'
 engine.mkdir(exist_ok=False)
 (engine/'Plugins').mkdir()
+from build_filters import OUTPUTS
+for rel in OUTPUTS:
+    name=Path(rel).name
+    shutil.copyfile(args.filters/name,engine/name)
 for line in (root/'runtime.sha256').read_text().splitlines():
     digest,source,target=line.split()
     path=args.mp2_server/source

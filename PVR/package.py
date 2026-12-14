@@ -24,6 +24,9 @@ shutil.copy(root/'THIRD_PARTY.md',addon)
 shutil.copy(root/'BUILDING.md',addon)
 shutil.copy(root/'PVR/README.md',addon)
 files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
+sys.path.insert(0,str(root/'Source'))
+from build_filters import OUTPUTS
+files += [Path(rel).name for rel in OUTPUTS]
 files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
@@ -31,7 +34,7 @@ with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
         assert (engine/name).resolve().is_relative_to(engine) and Path(name).suffix.lower() not in ['.s3db','.log','.vbs']
         z.write(engine/name,'Engine/'+name)
 # Inspect the actual payload, including subdirectories, before staging it.
-excluded=set('webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
+excluded=set('tsmuxer.ax webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
 with zipfile.ZipFile(addon/'runtime.dat') as payload:
     assert 'Engine/TVLibrary.dll' in payload.namelist()
     assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())

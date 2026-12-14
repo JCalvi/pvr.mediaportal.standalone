@@ -72,6 +72,10 @@ The official MP2.5 release archive (SHA-256 165045043c5e3e914c8c56335091adc8a699
 
 SetupTv and XMLTV UI resources are now generated from the editable .resx files of the pinned MP1 project, replacing binary resource extraction. This change requires compilation and configuration UI testing. The Microsoft DirectShow sample comparison found 63/68 .cpp/.h files identical after line-ending normalisation; the five differences are include style, include guards and MediaPortal's filter-category registration change. The pinned Microsoft MIT licence is included in Notices.
 
+## Native rebuild validation
+
+The source validation at https://github.com/JCalvi/pvr.mediaportal.standalone/actions/runs/49241898735 successfully built the complete native filter set in Win32 Release without the obsolete DirectX NuGet package. The default build now uses the source-built filters instead of the inherited binaries. TsMuxer.ax is excluded: its COM CLSID 511d13f0-8a56-42fa-b151-b72a325cf71a appeared only in the original TsMuxer binary, not in the other actual managed/native payload files, and it is not registered in the standalone activation manifest. The source-built filter package still needs full integration and physical tuner regression testing. DirectShow base class MIT and engine Live555 licence texts accompany the code.
+
 ## Validation status
 
 Both Kodi versions of the SQLite-only candidate compiled and passed engine startup/shutdown, configuration startup, loopback socket and backend protocol smoke tests. The private artifacts have been retained for the owner to test. A real tuner, EPG import and recording test is still required. This audit does not authorize a public binary release until the remaining source/licence issues are resolved.

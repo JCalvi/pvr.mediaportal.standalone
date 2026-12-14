@@ -20,7 +20,6 @@ PROJECTS = [
     'TsReader/TsReader.vcxproj',
     'StreamingServer/StreamingServer.vcxproj',
     'MPWriter/MPWriter.vcxproj',
-    'TsMuxer/TsMuxer.vcxproj',
     'MPIPTVSource/MPIPTVSource/MPIPTVSource.vcxproj',
     'MPIPTVSource/MPIPTV_UDP/MPIPTV_UDP.vcxproj',
     'MPIPTVSource/MPIPTV_FILE/MPIPTV_FILE.vcxproj',
@@ -33,7 +32,6 @@ OUTPUTS = [
     'TsReader/bin/Release/TsReader.ax',
     'StreamingServer/bin/Release/StreamingServer.dll',
     'MPWriter/bin/Release/MPFileWriter.ax',
-    'TsMuxer/bin/Release/TsMuxer.ax',
 ] + [f'MPIPTVSource/bin/Release/{name}' for name in (
     'MPIPTVSource.ax', 'MPIPTV_FILE.dll', 'MPIPTV_HTTP.dll',
     'MPIPTV_RTP.dll', 'MPIPTV_RTSP.dll', 'MPIPTV_UDP.dll')]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — Source and dependency cleanup
+
+- SQLite-only business layer; remove MySQL and unused DRI networking, legacy ZIP and DXErr9 libraries, and WebEPG engine.
+- Generate tuning data and WinForms resources directly from editable pinned source.
+- Build required x86 filters from pinned MediaPortal source with the Windows SDK. Omit the unreferenced TsMuxer filter.
+- Recover remaining original inputs from the SHA-256-pinned official MP2.5 release without installing it.
+
 ## 1.0.0 — Preview
 
 - Introduce a separate PVR add-on and engine profile for Windows. Existing KodiTV installations remain separate.

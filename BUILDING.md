@@ -10,7 +10,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe build.py 21 "D:\BuildInputs\MP2-Server"
 ```
 
-Use 22 in a separate checkout for Piers. The build fetches pinned upstream sources, compiles the engine and native client and checks the package. Find the ZIP and SHA-256 file under dist. The expected PVR APIs are 8.3.0 for Omega and 9.2.0 for Piers.
+Use 22 in a separate checkout for Piers. The build fetches pinned upstream sources, builds the Win32 filters via Source/build_filters.py, compiles the engine and native client and checks the package. Find the ZIP and SHA-256 file under dist. The expected PVR APIs are 8.3.0 for Omega and 9.2.0 for Piers.
 
 The Windows integration smoke test requires a disposable GitHub-hosted runner and an empty engine profile. Test tuning, channel changes, pausing, playback after configuration and a short recording on physical hardware before relying on timers.
 

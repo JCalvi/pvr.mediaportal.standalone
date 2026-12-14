@@ -33,7 +33,7 @@ def main():
     os.chdir(Path(__file__).resolve().parent)
     if sys.platform!='win32' or sys.maxsize<=2**32 or not __debug__:
         raise SystemExit('Use Windows x64 Python with assertions enabled')
-    for folder in ('Engine','upstream','client','tiny','sdk','native','dist'):
+    for folder in ('Engine','upstream','client','tiny','sdk','native','dist','filter-source','filter-output'):
         if Path(folder).exists():
             raise SystemExit('Start in a fresh checkout. Already exists: '+folder)
     for line in Path('runtime.sha256').read_text().splitlines():
@@ -50,7 +50,10 @@ def main():
     # MP2 Core3 3.0.24 SQLite business layer.
     run('git','-C','upstream','fetch','--depth=1','--filter=blob:none','origin','2d5f4c979d00eb3de978ef3a6de4055420b391df')
     py=sys.executable
-    run(py,'Source/build.py',inputs,'upstream','--compiler',compiler,'--framework',framework)
+    # Rebuild native engine filters from corresponding source; no inherited AX/DLLs.
+    os.environ['PATH']=str(Path(vs)/'MSBuild/Current/Bin')+os.pathsep+os.environ['PATH']
+    run(py,'Source/build_filters.py','filter-source','filter-output')
+    run(py,'Source/build.py',inputs,'upstream','--compiler',compiler,'--framework',framework,'--filters',Path('filter-output').resolve())
     run(py,'Installer/verify.py')
     sdk,pvr=PINS[args.kodi]
     checkout('sdk','xbmc/xbmc',sdk,['xbmc/addons/kodi-dev-kit'])
