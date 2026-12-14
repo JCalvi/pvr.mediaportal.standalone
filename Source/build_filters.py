@@ -85,6 +85,18 @@ def main():
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
     # targets link standard Windows SDK libraries and source-built baseclasses.
     # First try the modern Windows SDK with no old DirectX package at all.
+    # Remove only the stale package existence check. The actual compile/link
+    # still fails normally if a required header or library is absent.
+    import re
+    for rel in PROJECTS:
+        project = filters/rel
+        text = project.read_text(encoding='utf-8-sig')
+        if 'EnsureNuGetPackageBuildImports' in text:
+            target = re.search(r'  <Target Name="EnsureNuGetPackageBuildImports"[^>]*>.*?</Target>', text, re.S)
+            if not target or 'DirectX_9_SDK.10.6.0' not in target[0]:
+                raise ValueError('Unexpected NuGet prerequisite in '+rel)
+            text = text[:target.start()] + text[target.end():]
+            project.write_text(text, encoding='utf-8-sig')
     for rel in PROJECTS:
         print('Building', rel, flush=True)
         run('msbuild', filters/rel, '/nologo', '/m:2', '/p:Configuration=Release',
