@@ -82,7 +82,9 @@ def main():
     compare_baseclasses(filters/'baseclasses', ms/MS_SAMPLE)
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
-    run('nuget', 'restore', filters/'TsWriter/packages.config', '-PackagesDirectory', mp/'Packages', '-NonInteractive', '-Source', 'https://api.nuget.org/v3/index.json')
+    # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
+    # targets link standard Windows SDK libraries and source-built baseclasses.
+    # First try the modern Windows SDK with no old DirectX package at all.
     for rel in PROJECTS:
         print('Building', rel, flush=True)
         run('msbuild', filters/rel, '/nologo', '/m:2', '/p:Configuration=Release',
