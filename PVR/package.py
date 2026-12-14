@@ -22,6 +22,8 @@ shutil.copy(root/'LICENSE',addon)
 shutil.copy(root/'DISTRIBUTION.md',addon)
 shutil.copy(root/'THIRD_PARTY.md',addon)
 shutil.copy(root/'BUILDING.md',addon)
+shutil.copy(root/'SOURCE.md',addon)
+(addon/'SOURCE-REVISION.txt').write_text(subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True),encoding='ascii')
 shutil.copy(root/'PVR/README.md',addon)
 files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
 sys.path.insert(0,str(root/'Source'))

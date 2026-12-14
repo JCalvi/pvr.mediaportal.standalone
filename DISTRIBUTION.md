@@ -1,16 +1,26 @@
-# Source and third-party components
+# Distribution and third-party components
 
-This source tree contains build scripts, modifications, application source and notices. It excludes compiled runtime inputs, personal profiles, recordings, databases and prior binary releases. The project uses [GPLv3](LICENSE). Upstream components retain their own licences.
+This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-- [MediaPortal](https://github.com/MediaPortal/MediaPortal-1) 1.32 with selected changes from 1.39. See Source/prepare_library.py, Source/backports.py and Source/prepare_service.py.
-- The SQLite-capable business layer is rebuilt from [MP2 Core3 3.0.24 source](https://github.com/MediaPortal/MediaPortal-1/tree/2d5f4c979d00eb3de978ef3a6de4055420b391df) by Source/prepare_business.py. The SQLite EPG importer is retained; the MySQL connector and SQL Server EPG import branch are excluded. Build verification rejects external database-provider assembly references.
-- [TVServerKodi](https://github.com/JCalvi/MPTVE3PluginKodi/tree/16068b52da0f55cafb928e024e8010eb5754db44) supplies plugin source and editable forms.
-- [MediaPortal PVR client](https://github.com/kodi-pvr/pvr.mediaportal.tvserver), Live555, [Kodi headers](https://github.com/xbmc/xbmc) and [TinyXML](https://github.com/robotology-dependencies/tinyxml) are pinned in build.py. PVR/prepare.py applies the client changes and copies the client, Live555 and TinyXML licences.
-- Castle Core 5.1.1 and log4net 2.0.14 notices are in [Notices](Notices). The full prebuilt input list is in [runtime.sha256](runtime.sha256).
+## Release 1.0.1
 
-- [Runtime source and licensing inventory](THIRD_PARTY.md) identifies versions, exact upstream binary matches, and remaining verification items.
-- Tuning data is built directly from pinned upstream source instead of redistributing the original bundled ProgramData.zip. The Gentle.NET LGPL-2.1 text is now included.
+All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
-## Binary distribution
+The only five precompiled DLLs are the following exact official NuGet binaries, verified byte-for-byte in [dependency verification run 49243173191](https://github.com/JCalvi/pvr.mediaportal.standalone/actions/runs/49243173191):
 
-This source preview does not include a public binary release. Before distributing a compiled package, verify the terms of all supplied components, including native filters and tuning data. The SQLite-only business-layer rebuild requires Windows compilation and runtime/EPG regression testing before binary distribution. Include the required attribution, matching source, build instructions and notices for the actual versions shipped. The optional KNC driver is user-supplied and excluded.
+| Component | Version | Terms |
+| --- | --- | --- |
+| Castle.Core.dll | 5.1.1 | Apache-2.0 |
+| Castle.Windsor.dll | 6.0.0 | Apache-2.0 |
+| log4net.dll | 2.0.14 | Apache-2.0 |
+| System.Data.SQLite.dll and x86/SQLite.Interop.dll | 1.0.108.0 | Public domain (core and interop; no EF/LINQ components) |
+
+The four remaining non-binary inputs are editable configuration and an empty schema-61 database from the pinned MP2.5 release, hash checked by runtime.sha256. The seed has no user data. The tuning resources are built from the pinned MediaPortal TVE3 source, including the original unmodified XMLTV DTD by Ed Avis and Gottfried Szing, which is included as separate GPL-covered data. XMLTV's GPLv2 text is provided in Notices. The original data and copyright comments are retained.
+
+MediaPortal 1 and 2 are GPLv3 projects. Gentle and DirectShowLib retain their LGPL-2.1 terms. The engine Live555 GPL/LGPL texts and Microsoft MIT DirectShow sample notice are included. The Kodi PVR upstream licence, client Live555 licence and TinyXML notice are included by PVR/prepare.py. The complete source for the statically linked native libraries and the application, together with build instructions, is available as described in SOURCE.md. The LGPL libraries may be modified and replaced or the combined work rebuilt. No additional restrictions on exercising these rights are imposed.
+
+See [THIRD_PARTY.md](THIRD_PARTY.md) for the component audit and verification history. This is a technical redistribution review based on the pinned upstream licences and verified files, not a legal opinion or a warranty of third-party rights.
+
+## Validation
+
+Both Windows x64 Kodi targets are compiled and smoke-tested before publication. This tests native loading, the appropriate PVR API, the local engine, SQLite and the configuration/backend protocol. Real tuner and recording regression testing on the rebuilt 1.0.1 release remains separate from automated CI.

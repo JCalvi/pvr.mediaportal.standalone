@@ -5,6 +5,8 @@
 - SQLite-only business layer; remove MySQL and unused DRI networking, legacy ZIP and DXErr9 libraries, and WebEPG engine.
 - Generate tuning data and WinForms resources directly from editable pinned source.
 - Build required x86 filters from pinned MediaPortal source with the Windows SDK. Omit the unreferenced TsMuxer filter.
+- Rebuild the remaining 13 MediaPortal and Gentle libraries from pinned source; the five retained third-party DLLs exactly match official NuGet packages.
+- Publish licence notices and exact corresponding-source directions.
 - Recover remaining original inputs from the SHA-256-pinned official MP2.5 release without installing it.
 
 ## 1.0.0 — Preview

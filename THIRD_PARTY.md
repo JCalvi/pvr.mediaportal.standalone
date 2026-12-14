@@ -1,3 +1,17 @@
+# Final 1.0.1 audit update
+
+The historical 1.0.0 audit below is preserved for traceability. Its pending items are superseded by these changes:
+
+- Both native-filter integration builds passed (run 49242593367).
+- Both full builds with the thirteen managed assemblies rebuilt from source passed (run 49242940829).
+- Exact official NuGet byte matches passed (run 49243173191): Castle.Core lib/net462, Castle.Windsor lib/net462, log4net lib/net45, SQLite lib/net46 and SQLite.Interop build/net46/x86.
+- Only those five standard DLLs remain as precompiled dependencies. All other shipped code is rebuilt. The source data is pinned, and the XMLTV DTD and MP2 licence attribution are recorded in DISTRIBUTION.md.
+- The corresponding-source map and build instructions are included with the package. Real tuner testing of 1.0.1 is still outstanding; 1.0.0 was tested successfully by the owner.
+
+Current source and release terms: [DISTRIBUTION.md](DISTRIBUTION.md), [SOURCE.md](SOURCE.md).
+
+---
+
 # Runtime source and licensing inventory (working audit)
 
 This document records observed file versions and candidate sources; it is not a declaration that the whole package is cleared for public binary redistribution. It was prepared against the actual successful 1.0.0 Kodi 22 validation package at standalone commit 40c1498fa62b4be7dc46b5ff9af4d90cc697e4d6. The original input hashes are recorded in runtime.sha256; do not substitute files based only on their version strings.
