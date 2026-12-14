@@ -13,3 +13,7 @@ py -3.12 -m venv .venv
 Use 22 in a separate checkout for Piers. The build fetches pinned upstream sources, compiles the engine and native client and checks the package. Find the ZIP and SHA-256 file under dist. The expected PVR APIs are 8.3.0 for Omega and 9.2.0 for Piers.
 
 The Windows integration smoke test requires a disposable GitHub-hosted runner and an empty engine profile. Test tuning, channel changes, pausing, playback after configuration and a short recording on physical hardware before relying on timers.
+
+## Public input recovery (experimental)
+
+`python Source/recover_inputs.py D:\\BuildInputs\\MP2-Server D:\\BuildInputs\\ExtractWork` attempts to recover the identical inputs from the official MP2.5 .NET Framework release, using WiX bundle extraction and lessmsi without installing the product. Every selected file must match the pinned SHA-256 before use. This path is not yet verified and does not establish redistribution rights. Use a disposable build machine.

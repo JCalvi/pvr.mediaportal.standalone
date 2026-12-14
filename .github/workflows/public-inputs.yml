@@ -1,0 +1,29 @@
+name: Public input reproducibility check
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Source/recover_inputs.py'
+      - 'runtime.sha256'
+      - '.github/workflows/public-inputs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inputs:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Recover and hash-check upstream inputs (no installer execution)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2-inputs" "$env:RUNNER_TEMP\mp2-extract"
+      # No binary upload or release until redistribution review is complete.
