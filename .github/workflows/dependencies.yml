@@ -1,0 +1,28 @@
+name: Verify third-party binary identity
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Source/verify_dependencies.py'
+      - '.github/workflows/dependencies.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify upstream packages against the retained hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2" "$env:RUNNER_TEMP\extract"
+          python Source/verify_dependencies.py "$env:RUNNER_TEMP\mp2"
