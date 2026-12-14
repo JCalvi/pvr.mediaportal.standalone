@@ -35,7 +35,7 @@ def check_control(name, expected):
     print(name,counts,'virtual cards, controller assignments, card server assignments')
 
 def check_database_dependencies():
-    forbidden = ('mysql.data', 'gentle.provider.mysql', 'gentle.provider.sqlserver')
+    forbidden = ('mysql.data', 'gentle.provider.mysql', 'gentle.provider.sqlserver', 'httpserver', 'upnp', 'microsoft.owin', 'owin', 'mediaportal.utilities', 'ionic.zip', 'dxerr9')
     for path in sorted(engine.rglob('*')):
         if path.suffix.lower() not in ('.dll', '.exe'):
             continue
@@ -45,6 +45,10 @@ def check_database_dependencies():
         try:
             if image.net is None:
                 continue
+            modules = getattr(image.net.mdtables, 'ModuleRef', None)
+            if modules is not None:
+                for module in modules.rows:
+                    require(str(module.Name).lower() != 'dxerr9.dll', str(path) + ' imports DXErr9')
             refs = getattr(image.net.mdtables, 'AssemblyRef', None)
             if refs is not None:
                 for ref in refs.rows:

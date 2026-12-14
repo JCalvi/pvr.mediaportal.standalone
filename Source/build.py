@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
                'System.Data System.Xml System.ServiceProcess System.Configuration.Install System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing')
     from backports import xmltv
     sources,resources=xmltv(args.mp1_source.resolve(),args.mp2_server.resolve(),folder)
-    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll Ionic.Zip.dll PowerScheduler.Interfaces.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml",resources)
+    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll PowerScheduler.Interfaces.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression System.IO.Compression.FileSystem",resources)
 compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','')
 compile_cs('KodiTV.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.ServiceProcess System.IO.Compression')
 

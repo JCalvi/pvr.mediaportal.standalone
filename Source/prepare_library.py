@@ -7,7 +7,11 @@ def build_library(repo, compile_cs):
     subprocess.run(['git','-C',str(repo),'sparse-checkout','add','TvEngine3/TVLibrary/TVLibrary'],check=True)
     lib=repo/'TvEngine3/TVLibrary/TVLibrary'
     proj=next(lib.glob('*.csproj'))
-    sources=[lib/item.attrib['Include'] for item in ET.parse(proj).findall('.//{*}Compile')]
+    # LocalDeviceDetector is compiled into TvService. The original detector
+    # and DRI network-tuner implementation are unreachable in this product.
+    sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in ET.parse(proj).findall('.//{*}Compile')]
+    sources=[p for p in sources if '/Implementations/Dri/' not in p.as_posix()
+             and p != lib/'Implementations/DeviceDetector.cs']
     ca=lib/'Implementations/DVB/ConditionalAccess'
     def patch(path, old, new):
         s=path.read_text(encoding='utf-8-sig')
@@ -75,6 +79,32 @@ def build_library(repo, compile_cs):
       finally { if (info.pGraph != null) Marshal.ReleaseComObject(info.pGraph); }
 ''')
     source=ca/'ConditionalAccess.cs'
+    patch(source, 'using TvLibrary.Implementations.Dri;\n', '')
+    patch(source, 'using TvLibrary.Implementations.Dri.Service;\n', '')
+    patch(source, '    private readonly TunerDri _tunerDri;\n', '')
+    patch(source, '''        TunerDri driTuner = card as TunerDri;
+        if (driTuner != null)
+        {
+          _tunerDri = driTuner;
+          _ciMenu = driTuner;
+        }
+''', '')
+    patch(source, '''        if (_tunerDri != null)
+        {
+          return _tunerDri.CardStatus == DriCasCardStatus.Inserted;
+        }
+
+''', '')
+    # Error messages must not load the old DirectX SDK helper.
+    patch(lib/'Implementations/Helper/HResult.cs', '''    [DllImport("Dxerr9.dll", EntryPoint = "GetDXErrorString", ExactSpelling = false,
+      CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+    public static extern string GetDXErrorString(int hresult);''', '''    public static string GetDXErrorString(int hresult)
+    {
+      if (hresult == 0) return "S_OK";
+      string message = DsError.GetErrorText(hresult);
+      if (!String.IsNullOrEmpty(message)) return message;
+      return String.Format("HRESULT 0x{0:X8}", unchecked((uint)hresult));
+    }''')
     s=source.read_text(encoding='utf-8-sig')
     a=s.index('          Log.Log.WriteFile("Check for KNC");')
     end='          Release.DisposeToNull(ref _knc);'
@@ -82,5 +112,5 @@ def build_library(repo, compile_cs):
     patch(source,block,'          if (KNCAPI.CanProbe(tunerFilter))\n          {\n'+
           '\n'.join('  '+line for line in block.splitlines())+'\n          }')
     compile_cs('TVLibrary.dll',sources,
-        'Gentle.Common.dll Gentle.Framework.dll HttpServer.dll MediaPortal.Utilities.dll UPnP.dll DirectShowLib.dll WebEPG.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
+        'Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll WebEPG.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
         'System.Data System.Drawing System.Management System.Windows.Forms System.Xml',['-unsafe'])

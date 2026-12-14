@@ -34,5 +34,44 @@ def xmltv(repo, mp2, out):
     src=repo/'TvEngine3/TVLibrary/Plugins/XmlTvImport'
     importer=upstream(repo,'Plugins/XmlTvImport/XmlTvImporter.cs')
     target=out/'XmlTvImporter.cs'
-    target.write_text(importer.replace('PathManager.GetDataPath','System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MPStandalone")'),encoding='utf-8-sig')
+    importer=importer.replace('PathManager.GetDataPath','System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MPStandalone")')
+    def patch(old, new):
+        nonlocal importer
+        if importer.count(old)!=1: raise ValueError('Unexpected XMLTV source: '+old)
+        importer=importer.replace(old,new)
+    patch('using Ionic.Zip;', 'using System.IO.Compression;')
+    patch('''                  using (ZipFile zip = new ZipFile(path))
+                  {
+                    zip.ExtractAll(newLoc, true);
+                    if (RenameFileInZIp == true)
+                    {
+                      sourceFileName = newLoc + (zip.EntryFileNames[0]);
+                      destinationFileName = newLoc + "tvguide.xml";
+                    }
+                  }''', '''                  using (ZipArchive zip = ZipFile.OpenRead(path))
+                  {
+                    string root = Path.GetFullPath(newLoc).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                    string firstFile = null;
+                    foreach (ZipArchiveEntry entry in zip.Entries)
+                    {
+                      string destination = Path.GetFullPath(Path.Combine(root, entry.FullName));
+                      if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                          entry.FullName.Contains(":"))
+                        throw new IOException("XMLTV ZIP entry outside guide folder.");
+                      if (String.IsNullOrEmpty(entry.Name))
+                      {
+                        Directory.CreateDirectory(destination);
+                        continue;
+                      }
+                      Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                      entry.ExtractToFile(destination, true);
+                      if (firstFile == null) firstFile = destination;
+                    }
+                    if (RenameFileInZIp && firstFile != null)
+                    {
+                      sourceFileName = firstFile;
+                      destinationFileName = Path.Combine(root, "tvguide.xml");
+                    }
+                  }''')
+    target.write_text(importer,encoding='utf-8-sig')
     return [out/'SolutionInfo.cs',target]+sorted(p for p in src.rglob('*.cs') if p.name!=target.name and 'obj' not in p.parts),resources

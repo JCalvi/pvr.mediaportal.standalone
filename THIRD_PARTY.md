@@ -62,6 +62,10 @@ Git blob hashes calculated from the actual package bytes match these files in th
 
 Exact matches establish provenance, not necessarily redistribution rights or corresponding source completeness.
 
+## Dependency removal after 1.0.0 validation
+
+The actual managed assembly reference graph showed no assembly referencing HttpServer.dll. UPnP, Microsoft OWIN and MediaPortal.Utilities were retained solely by the unused DRI network tuner implementation in TVLibrary. This implementation and its conditional-access branches are now excluded; local Windows BDA detection remains in LocalDeviceDetector. DXErr9 was only imported by HResult for diagnostic text, now replaced with DirectShow/.NET error text. The XMLTV importer now uses .NET Framework ZIP extraction instead of Ionic.Zip. The nine removed assemblies are rejected by package checks. These changes need a fresh Windows build and regression tests; the observations above describe the earlier package.
+
 ## Validation status
 
 Both Kodi versions of the SQLite-only candidate compiled and passed engine startup/shutdown, configuration startup, loopback socket and backend protocol smoke tests. The private artifacts have been retained for the owner to test. A real tuner, EPG import and recording test is still required. This audit does not authorize a public binary release until the remaining source/licence issues are resolved.
