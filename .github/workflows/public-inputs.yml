@@ -3,7 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Source/recover_inputs.py'
+      - 'Source/**'
+      - 'PVR/**'
+      - 'Installer/**'
+      - 'build.py'
       - 'runtime.sha256'
       - '.github/workflows/public-inputs.yml'
   workflow_dispatch:
@@ -12,7 +15,11 @@ permissions:
 jobs:
   inputs:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        kodi: ['21', '22']
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -32,6 +39,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install dnfile==0.18.0 dncil==1.0.2
-          python build.py 21 "$env:RUNNER_TEMP\mp2-inputs"
+          python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
           python PVR/smoke.py native
       # No binary upload or release until redistribution review is complete.

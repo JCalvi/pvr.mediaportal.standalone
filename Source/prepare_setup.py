@@ -1,26 +1,12 @@
 """Build the original TVE3 configuration UI with KodiTV startup and no service installer."""
 from pathlib import Path
-import hashlib, subprocess, xml.etree.ElementTree as ET
-import dnfile
+import subprocess, xml.etree.ElementTree as ET
 
 def prepare_setup(repo, mp2, out):
-    binary=mp2/'Plugins/SlimTv.Service3/SetupTv.exe'
-    if hashlib.sha256(binary.read_bytes()).hexdigest()!='fe83cfc2c9259b5d33971082f300e5d139e974eca3a5fe44e7fc9cdf5fffa12f':
-        raise ValueError('Expected the MP2.5 SetupTv.exe resource assembly')
-    # Recover only compiled WinForms resources from the installed, pinned build.
-    pe=dnfile.dnPE(str(binary))
-    resources=[]
-    out.mkdir()
-    for item in pe.net.mdtables.ManifestResource:
-        name=str(item.Name)
-        if not name.startswith('SetupTv.') or not name.endswith('.resources'): continue
-        data=pe.get_data(pe.net.struct.ResourcesRva+item.Offset,4)
-        size=int.from_bytes(data,'little')
-        path=out/name
-        path.write_bytes(pe.get_data(pe.net.struct.ResourcesRva+item.Offset+4,size))
-        resources.append('-resource:'+str(path)+','+name)
-    if not (out/'SetupTv.Properties.Resources.resources').exists(): raise ValueError('Missing UI resources')
+    from prepare_resources import generate_resources
     src=repo/'TvEngine3/TVLibrary/SetupTv'
+    out.mkdir()
+    resources=generate_resources(src/'SetupTv.csproj',out,exclude={'SetupDatabaseForm.resx'})
     resources.append('-win32icon:'+str(src/'images/icon.mpConfig.ico'))
     files=[Path(__file__).with_name('SetupEntry.cs').resolve()]
     files.append(Path(__file__).with_name('LocalNetwork.cs').resolve())

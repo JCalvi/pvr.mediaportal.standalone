@@ -70,6 +70,8 @@ WebEPG.dll is no longer required: the original GPL Xml profile reader is compile
 
 The official MP2.5 release archive (SHA-256 165045043c5e3e914c8c56335091adc8a6993c83566f6c0b718e93069da8b94a) was extracted without running its installer. The public input-recovery workflow 49240876657 verified the exact SHA-256 of every then-required file, including the WinForms resource inputs.
 
+SetupTv and XMLTV UI resources are now generated from the editable .resx files of the pinned MP1 project, replacing binary resource extraction. This change requires compilation and configuration UI testing. The Microsoft DirectShow sample comparison found 63/68 .cpp/.h files identical after line-ending normalisation; the five differences are include style, include guards and MediaPortal's filter-category registration change. The pinned Microsoft MIT licence is included in Notices.
+
 ## Validation status
 
 Both Kodi versions of the SQLite-only candidate compiled and passed engine startup/shutdown, configuration startup, loopback socket and backend protocol smoke tests. The private artifacts have been retained for the owner to test. A real tuner, EPG import and recording test is still required. This audit does not authorize a public binary release until the remaining source/licence issues are resolved.

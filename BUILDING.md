@@ -2,7 +2,7 @@
 
 Use a fresh checkout per target. Install Visual Studio 2022 with Desktop development with C++, the .NET Framework 4.8 targeting pack and SDK tools including ResGen, Windows x64 Python 3.12, Git and CMake. Use a disposable Windows build account. Packaging stages a runtime in the current account's local application data.
 
-Supply the original x86 MediaPortal 2.5 Server files locally. The argument must point to the directory containing Plugins/SlimTv.Service3. See [runtime.sha256](runtime.sha256) for the exact inputs. The tuning archive is generated directly from the pinned TVE3 source; ProgramData.zip is not required. You also need the matching SetupTv.exe and Plugins/XmlTvImport.dll under SlimTv.Service3 for form resources. These inputs are not hosted here. An updated, customised or previously run installation may fail hash checks. Never substitute a personal database or bypass the checks.
+Supply the original x86 MediaPortal 2.5 Server files locally. The argument must point to the directory containing Plugins/SlimTv.Service3. See [runtime.sha256](runtime.sha256) for the exact inputs. The tuning archive is generated directly from the pinned TVE3 source; ProgramData.zip is not required. SetupTv and XMLTV form resources are generated with ResGen from the pinned editable source projects. The original SetupTv.exe and XmlTvImport.dll are no longer build inputs. These inputs are not hosted here. An updated, customised or previously run installation may fail hash checks. Never substitute a personal database or bypass the checks.
 
 ```powershell
 py -3.12 -m venv .venv

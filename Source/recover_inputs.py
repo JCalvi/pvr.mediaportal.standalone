@@ -74,10 +74,6 @@ def main():
                 files.setdefault(p.name.lower(), []).append(p)
     required = [(h, src) for h, src, _ in
                 (line.split() for line in (ROOT / 'runtime.sha256').read_text().splitlines())]
-    required += [
-        ('fe83cfc2c9259b5d33971082f300e5d139e974eca3a5fe44e7fc9cdf5fffa12f', 'Plugins/SlimTv.Service3/SetupTv.exe'),
-        ('d5007bf5c11056846a587b5612247460ae9f9cf741e8b234276d98b14f827560', 'Plugins/SlimTv.Service3/Plugins/XmlTvImport.dll'),
-    ]
     import shutil
     missing = []
     for expected, name in required:
