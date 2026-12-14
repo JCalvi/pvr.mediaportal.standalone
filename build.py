@@ -47,6 +47,8 @@ def main():
     checkout('upstream','MediaPortal/MediaPortal-1','ab977d8b3fc30971b4b1175ee778595e896f45b2',
              ['TvEngine3/TVLibrary/'+p for p in ('SetupTv','TvService','Plugins/XmlTvImport')]+['Common-MP-TVE3'])
     run('git','-C','upstream','fetch','--depth=1','--filter=blob:none','origin','refs/tags/Release_1.39.0:refs/tags/Release_1.39.0')
+    # MP2 Core3 3.0.24 SQLite business layer.
+    run('git','-C','upstream','fetch','--depth=1','--filter=blob:none','origin','2d5f4c979d00eb3de978ef3a6de4055420b391df')
     py=sys.executable
     run(py,'Source/build.py',inputs,'upstream','--compiler',compiler,'--framework',framework)
     run(py,'Installer/verify.py')

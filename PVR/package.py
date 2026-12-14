@@ -21,14 +21,14 @@ shutil.copytree(root/'Notices',addon/'Notices')
 shutil.copy(root/'LICENSE',addon)
 shutil.copy(root/'PVR/README.md',addon)
 files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitlines()]
-files+=['TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
+files+=['TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
     for name in sorted(files):
         assert (engine/name).resolve().is_relative_to(engine) and Path(name).suffix.lower() not in ['.s3db','.log','.vbs']
         z.write(engine/name,'Engine/'+name)
 # Inspect the actual payload, including subdirectories, before staging it.
-excluded=set('kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
+excluded=set('mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
 with zipfile.ZipFile(addon/'runtime.dat') as payload:
     assert 'Engine/TVLibrary.dll' in payload.namelist()
     assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())

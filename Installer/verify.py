@@ -34,6 +34,28 @@ def check_control(name, expected):
     require(counts==expected, name+' review changed control paths '+str(counts))
     print(name,counts,'virtual cards, controller assignments, card server assignments')
 
+def check_database_dependencies():
+    forbidden = ('mysql.data', 'gentle.provider.mysql', 'gentle.provider.sqlserver')
+    for path in sorted(engine.rglob('*')):
+        if path.suffix.lower() not in ('.dll', '.exe'):
+            continue
+        require(not any(path.stem.lower().startswith(x) for x in forbidden),
+                'Forbidden database provider: ' + str(path))
+        image = dnfile.dnPE(str(path))
+        try:
+            if image.net is None:
+                continue
+            refs = getattr(image.net.mdtables, 'AssemblyRef', None)
+            if refs is not None:
+                for ref in refs.rows:
+                    name = str(ref.Name).lower()
+                    require(not any(name.startswith(x) for x in forbidden),
+                            str(path) + ' references ' + name)
+        finally:
+            image.close()
+    print('Verified no external database-provider assembly references in engine')
+
+check_database_dependencies()
 check_control('SetupTv.exe',[6,4,0])
 check_control('TvService.exe',[8,58,2])
 check_control('KodiTV.exe',[0,3,0])

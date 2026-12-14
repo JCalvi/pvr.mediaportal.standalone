@@ -45,6 +45,8 @@ shared='TvControl.dll TvLibrary.Interfaces.dll Gentle.Common.dll TVDatabase.dll 
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)/'service'
     prepare(args.mp1_source.resolve(),folder)
+    from prepare_business import build_business
+    build_business(args.mp1_source.resolve(), Path(tmp)/'business', compile_cs)
     from prepare_library import build_library
     build_library(args.mp1_source.resolve(),compile_cs)
     if os.environ.get('GITHUB_ACTIONS') == 'true':
@@ -66,12 +68,12 @@ compile_cs('KodiTV.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression 
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))
-    compile_cs('Plugins/TVServerKodi.dll',sources,shared+' Common.Utils.dll Gentle.Provider.SQLite.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll MySql.Data.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TVLibrary.dll TvLibrary.Utils.dll',
+    compile_cs('Plugins/TVServerKodi.dll',sources,shared+' Common.Utils.dll Gentle.Provider.SQLite.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TVLibrary.dll TvLibrary.Utils.dll',
                'System.Data System.Drawing System.Management System.Security System.Windows.Forms System.Xml System.Runtime.Remoting',resources)
 from prepare_setup import prepare_setup
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_setup(args.mp1_source.resolve(),args.mp2_server.resolve(),Path(tmp)/'setup')
-    compile_cs('SetupTv.exe',sources+[root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll Common.Utils.dll DirectShowLib.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll MySql.Data.dll',
+    compile_cs('SetupTv.exe',sources+[root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll Common.Utils.dll DirectShowLib.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll',
         'System.Data System.Xml System.ServiceProcess System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing System.Web System.Web.Services System.Deployment',
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
