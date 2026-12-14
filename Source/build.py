@@ -52,6 +52,8 @@ with tempfile.TemporaryDirectory() as tmp:
     prepare(args.mp1_source.resolve(),folder)
     from prepare_tuning import build_tuning
     build_tuning(args.mp1_source.resolve(), engine/'Tuning.zip')
+    from build_managed import build_managed
+    build_managed(args.mp1_source.resolve(), Path(tmp)/'managed', compile_cs)
     from prepare_business import build_business
     build_business(args.mp1_source.resolve(), Path(tmp)/'business', compile_cs)
     from prepare_library import build_library

@@ -27,6 +27,8 @@ files=[line.split()[2] for line in (root/'runtime.sha256').read_text().splitline
 sys.path.insert(0,str(root/'Source'))
 from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
+from build_managed import OUTPUTS as MANAGED_OUTPUTS
+files += MANAGED_OUTPUTS
 files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')

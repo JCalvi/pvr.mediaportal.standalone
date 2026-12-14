@@ -1,0 +1,69 @@
+"""Build the remaining MediaPortal and Gentle managed libraries from pinned source."""
+import io
+import os
+import subprocess
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from prepare_business import REVISION
+from prepare_resources import generate_resources
+
+G = 'Common-MP-TVE3/External/Gentle.NET/Source/'
+C = 'Common-MP-TVE3/'
+T = 'TvEngine3/TVLibrary/'
+# Output, upstream project path, managed references, framework references, flags.
+PROJECTS = [
+ ('Gentle.Common.dll',G+'Gentle.Common/Gentle.Common.csproj','log4net.dll','System.Data System.Web System.Xml',()),
+ ('Gentle.Framework.dll',G+'Gentle.Framework/Gentle.Framework.csproj','Gentle.Common.dll','System.Data System.Security System.Web System.Windows.Forms System.Xml',('-define:RELEASE',)),
+ ('Gentle.Provider.SQLite.dll',G+'Gentle.Provider.SQLite/Gentle.Provider.SQLite.csproj','Gentle.Common.dll Gentle.Framework.dll System.Data.SQLite.dll','System.Data System.Xml',()),
+ ('Common.Utils.dll',C+'Common.Utils/Common.Utils.csproj','log4net.dll','System.Data System.Web System.Xml',()),
+ ('DirectShowLib.dll',C+'DirectShowLib/DirectShowLib.csproj','','System.Data System.Drawing System.Windows.Forms System.Xml',('-define:ALLOW_UNTESTED_INTERFACES',)),
+ ('Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll',T+'TvLibrary.IntegrationProvider.Interfaces/TvLibrary.IntegrationProvider.Interfaces.csproj','','System.Data System.Xml System.Xml.Linq System.Data.DataSetExtensions Microsoft.CSharp',()),
+ ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll Castle.Core.dll Castle.Windsor.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Runtime.Remoting System.Web System.Xml',()),
+ ('TVDatabase.dll',T+'TVDatabase/TVDatabase.csproj','Gentle.Common.dll Gentle.Framework.dll TvLibrary.Interfaces.dll','System.Data System.Xml',()),
+ ('TvControl.dll',T+'TvControl/TvControl.csproj','TvLibrary.Interfaces.dll','System.Data System.Runtime.Remoting System.Windows.Forms System.Xml',()),
+ ('TvLibrary.Utils.dll',T+'TvLibrary.Utils/TvLibrary.Utils.csproj','TvLibrary.Interfaces.dll','System.Data System.Web System.Windows.Forms System.Xml Microsoft.CSharp',()),
+ ('SetupControls.dll',T+'SetupControls/SetupControls.csproj','Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TVDatabase.dll','System.Data System.Drawing System.Windows.Forms System.Xml',()),
+ ('PowerScheduler.Interfaces.dll',C+'PowerScheduler.Interfaces/PowerScheduler.Interfaces.csproj','','System.Data System.Xml',('-unsafe',)),
+ ('PluginBase.dll',T+'Plugins/PluginBase/PluginBase.csproj','Gentle.Common.dll Gentle.Framework.dll SetupControls.dll TvControl.dll TVDatabase.dll TvLibrary.Interfaces.dll','System.Data System.Drawing System.ServiceProcess System.Windows.Forms System.Xml',()),
+]
+OUTPUTS = [p[0] for p in PROJECTS]
+
+def build_managed(repo, work, compile_cs):
+    work.mkdir()
+    paths = [C+'SolutionInfo.cs', C+'OsInfo', G+'SolutionInfo.cs']
+    paths += [str(Path(p[1]).parent.as_posix()) for p in PROJECTS]
+    raw = subprocess.check_output(['git','-C',str(repo),'archive','--format=zip',REVISION,*paths])
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        archive.extractall(work)
+    # The original project embeds WUApi COM types only for a diagnostic
+    # Windows Update query. Use the same Windows API via late binding.
+    osinfo = work/C/'OsInfo/OSInfo.cs'
+    text = osinfo.read_text(encoding='utf-8-sig')
+    for old,new in [
+        ('using WUApiLib;',''),
+        ('var session = new UpdateSession();','dynamic session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session"));'),
+        ('var updateSearcher = session.CreateUpdateSearcher();','dynamic updateSearcher = session.CreateUpdateSearcher();'),
+        ('(ServerSelection)2','2'),
+        ('var history = updateSearcher.QueryHistory(0, count);','dynamic history = updateSearcher.QueryHistory(0, count);'),
+        ('history[i].ResultCode == OperationResultCode.orcSucceeded','(int)history[i].ResultCode == 2'),
+    ]:
+        if old not in text: raise ValueError('Unexpected OSInfo source: '+old)
+        text=text.replace(old,new)
+    osinfo.write_text(text,encoding='utf-8-sig')
+    for name,project,refs,framework,flags in PROJECTS:
+        proj = work/project
+        xml = ET.parse(proj)
+        sources = [(proj.parent/item.attrib['Include'].replace(chr(92),'/')).resolve()
+                   for item in xml.findall('.//{*}Compile')]
+        if not sources or any(not p.is_file() or not p.is_relative_to(work.resolve()) for p in sources):
+            raise ValueError('Missing or invalid source for '+name)
+        extra = list(flags)
+        if project.startswith(G):
+            extra.append('-keyfile:'+str(proj.parent/'Gentle.snk'))
+        if any(item.attrib['Include'].endswith('.resx') for item in xml.findall('.//{*}EmbeddedResource')):
+            dest=work/'resources'/name
+            dest.mkdir(parents=True)
+            extra += generate_resources(proj,dest)
+        print('Rebuilding',name,flush=True)
+        compile_cs(name,sources,refs,framework,extra)
