@@ -1,0 +1,30 @@
+name: Native filter source validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Source/build_filters.py'
+      - '.github/workflows/native-filters.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Compile the x86 engine filters from pinned source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
+          $env:Path = "$vs\MSBuild\Current\Bin;$env:Path"
+          python Source/build_filters.py "$env:RUNNER_TEMP\filters-src" "$env:RUNNER_TEMP\filters-out"
+      # No public binary artifacts at this stage.
