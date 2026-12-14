@@ -78,6 +78,7 @@ def build_library(repo, compile_cs):
       try { m_bIsKNC = CanProbeName(info.achName); }
       finally { if (info.pGraph != null) Marshal.ReleaseComObject(info.pGraph); }
 ''')
+    patch(lib/'Implementations/DVB/Graphs/DvbBaseScanning.cs', 'using TvLibrary.Implementations.Dri;\n', '')
     source=ca/'ConditionalAccess.cs'
     patch(source, 'using TvLibrary.Implementations.Dri;\n', '')
     patch(source, 'using TvLibrary.Implementations.Dri.Service;\n', '')
