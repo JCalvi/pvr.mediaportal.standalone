@@ -163,6 +163,21 @@ def main():
     native_edit('TsWriter/source/TextUtil.cpp',
                 ('int len = in.length();', 'size_t len = in.length();'),
                 ('for (int i = 0; i < len; ++i)', 'for (size_t i = 0; i < len; ++i)'))
+    # String allocation sizes are native-sized; match the diagnostics.
+    native_edit('TsWriter/source/LvctParser.cpp',
+                ('int shortNameLength = 0;', 'size_t shortNameLength = 0;'),
+                ('int extendedNameLength = strlen', 'size_t extendedNameLength = strlen'),
+                ('int nameBufferSize = 0;', 'size_t nameBufferSize = 0;'),
+                ('int segmentCharCount = 0;', 'size_t segmentCharCount = 0;'),
+                ('allocate %d bytes for the extended name', 'allocate %zu bytes for the extended name'),
+                ('allocate %d bytes in DecodeMultipleStrings()', 'allocate %zu bytes in DecodeMultipleStrings()'),
+                ('extendedNameLength == shortNameLength && strcmp(name,', 'name != NULL && extendedNameLength == shortNameLength && strcmp(name,'))
+    native_edit('TsWriter/source/MHWDecoder.cpp',
+                ('int count=0;', 'UINT count=0;'))
+    # Registry byte counts are DWORD by contract, including the terminator.
+    native_edit('TsWriter/source/RegistryUtil.cpp',
+                ('LONG result = RegSetValueEx(hKey, lpSubKey, 0, REG_SZ, (LPBYTE)data, _tcslen(data) * sizeof(TCHAR));',
+                 'const size_t chars = _tcslen(data);\n  if (chars >= MAXDWORD / sizeof(TCHAR))\n  {\n    LogDebug("Registry string exceeds DWORD byte count");\n    return;\n  }\n  LONG result = RegSetValueEx(hKey, lpSubKey, 0, REG_SZ, (LPBYTE)data, static_cast<DWORD>((chars + 1) * sizeof(TCHAR)));'))
     native_edit('TsWriter/source/TsWriter.cpp',
                 ('[%x] [%x] - %s', '[%p] [%x] - %s'),
                 ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
