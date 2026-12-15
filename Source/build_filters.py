@@ -175,6 +175,22 @@ def main():
         data=project.read_bytes()
         if data.count(old.encode('ascii'))!=1: raise ValueError('Unexpected x64 library output '+rel)
         project.write_bytes(data.replace(old.encode('ascii'),new.encode('ascii')))
+    # Allocation lengths and strlen results must remain size_t until a
+    # protocol boundary. SDES length is clamped to 255 before encoding.
+    scalar_keys('LiveMedia555/liveMedia/RTSPRegisterSender.cpp', [["unsigned fakeRTSPURLSize","size_t fakeRTSPURLSize",1],["unsigned proxyURLSuffixParameterSize","size_t proxyURLSuffixParameterSize",2],["unsigned transportHeaderSize","size_t transportHeaderSize",2]])
+    scalar_keys('LiveMedia555/liveMedia/ServerMediaSession.cpp', [["unsigned ipAddressStrSize","size_t ipAddressStrSize",1],["unsigned const sourceFilterFmtSize","size_t const sourceFilterFmtSize",1],["unsigned sdpLength","size_t sdpLength",1],["unsigned mediaSDPLength","size_t mediaSDPLength",1]])
+    scalar_keys('LiveMedia555/liveMedia/RTPSink.cpp', [["unsigned rtpmapFmtSize","size_t rtpmapFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/H265VideoRTPSink.cpp', [["unsigned fmtpFmtSize","size_t fmtpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/H264VideoRTPSink.cpp', [["unsigned fmtpFmtSize","size_t fmtpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/MPEG4ESVideoRTPSink.cpp', [["unsigned fmtpFmtSize","size_t fmtpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/MPEG4GenericRTPSink.cpp', [["unsigned fmtpFmtSize","size_t fmtpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/MPEG4LATMAudioRTPSink.cpp', [["unsigned fmtpFmtSize","size_t fmtpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/TheoraVideoRTPSink.cpp', [["unsigned fmtpSDPLineMaxSize","size_t fmtpSDPLineMaxSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/VorbisAudioRTPSink.cpp', [["unsigned fmtpSDPLineMaxSize","size_t fmtpSDPLineMaxSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/DVVideoRTPSink.cpp', [["unsigned fmtpSDPFmtSize","size_t fmtpSDPFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/OnDemandServerMediaSubsession.cpp', [["unsigned sdpFmtSize","size_t sdpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/PassiveServerMediaSubsession.cpp', [["unsigned sdpFmtSize","size_t sdpFmtSize",1]])
+    scalar_keys('LiveMedia555/liveMedia/RTCP.cpp', [["unsigned length = strlen((char const*)value);","size_t length = strlen((char const*)value);",1]])
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
