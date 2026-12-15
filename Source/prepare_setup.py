@@ -8,7 +8,7 @@ def prepare_setup(repo, mp2, out):
     out.mkdir()
     # Exclude only unsupported card setup and obsolete Windows service checks.
     omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','SetupDatabaseForm',
-             'Dialogs/FormAnalogTuningDetail','Dialogs/FormDVBIPTuningDetail'}
+             'Dialogs/FormAnalogTuningDetail','Dialogs/FormDVBIPTuningDetail','Dialogs/FormWebStreamTuningDetail','SearchSHOUTcast'}
     resources=generate_resources(src/'SetupTv.csproj',out,exclude={p+'.resx' for p in omitted})
     resources.append('-win32icon:'+str(src/'images/icon.mpConfig.ico'))
     files=[Path(__file__).with_name('SetupEntry.cs').resolve()]
@@ -19,11 +19,25 @@ def prepare_setup(repo, mp2, out):
     paths={str(p.relative_to(src).as_posix()).lower():p for p in src.rglob("*.cs")}
     for node in ET.parse(src/'SetupTv.csproj').iterfind('.//{*}Compile'):
         rel=node.attrib['Include'].replace(chr(92),'/')
-        if rel.startswith('../') or rel in ('Startup.cs','ServiceHelper.cs') or any(rel in (p+'.cs',p+'.Designer.cs') for p in omitted): continue
+        if rel.startswith('../') or rel.startswith('PlaylistSupport/') or rel in ('Startup.cs','ServiceHelper.cs') or any(rel in (p+'.cs',p+'.Designer.cs') for p in omitted): continue
         text=paths[rel.lower()].read_text(encoding='utf-8-sig').replace('PathManager.GetDataPath','KodiTV.Paths.Root')
         if rel in ('Sections/ScanSettings.cs','Util.cs'):
             from backports import upstream
             text=upstream(repo,'SetupTv/'+rel).replace('PathManager.GetDataPath','KodiTV.Paths.Root').replace('restart the TVService manually','restart KodiTV')
+        # Internet radio is discontinued; retain digital broadcast radio.
+        if rel=='Sections/RadioChannels.cs':
+            import re
+            text=text.replace('using MediaPortal.Playlists;\n','')
+            text,count=re.subn(r'(?m)^    private void btnPlaylist_Click\([^\n]*\)\n    \{\n[\s\S]*?^    \}\n','',text)
+            if count!=1: raise ValueError('Unexpected radio playlist handler')
+        if rel=='Sections/RadioChannels.Designer.cs':
+            text='\n'.join(line for line in text.split('\n') if 'btnPlaylist' not in line)
+        if rel=='Dialogs/FormChooseTuningDetailType.cs':
+            text=text.replace('      if (mpRadioButton1.Checked)\n      {\n        return 5;\n      }\n','')
+            text=text.replace('      if (_isTv)\n      {\n        mpRadioButton1.Visible = false;\n      }\n','')
+        if rel=='Dialogs/FormChooseTuningDetailType.Designer.cs':
+            import re
+            text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton1\b',line))
         if rel=='Sections/TvRecording.cs':
             text=text.replace('InitializeComponent();','InitializeComponent(); tabControl1.TabPages.Remove(tpDiskQuota);')
             a=text.index('      int serverId = 1;',text.index('private static int GetServerId()'))
@@ -35,7 +49,7 @@ def prepare_setup(repo, mp2, out):
         if rel=='Dialogs/FormEditChannel.cs':
             # Existing unsupported tuning details remain visible/deletable.
             # Never allow new ones or invoke a removed editor on an old row.
-            for kind,form in ((0,'FormAnalogTuningDetail'),(7,'FormDVBIPTuningDetail')):
+            for kind,form in ((0,'FormAnalogTuningDetail'),(5,'FormWebStreamTuningDetail'),(7,'FormDVBIPTuningDetail')):
                 old='        case '+str(kind)+':\n          return new '+form+'();\n'
                 if text.count(old)!=1: raise ValueError('Unexpected channel editor '+form)
                 text=text.replace(old,'')
@@ -44,7 +58,7 @@ def prepare_setup(repo, mp2, out):
             text=text.replace('        form.TuningDetail = tuningDetailToEdit;',
                               '        if (form == null) return;\n        form.TuningDetail = tuningDetailToEdit;')
             text=text.replace('          btnEditTuningDetail.Enabled = true;\n          menuButtonEdit.Enabled = true;',
-                              '          int kind = _tuningDetails[mpListView1.SelectedIndices[0]].ChannelType;\n          btnEditTuningDetail.Enabled = menuButtonEdit.Enabled = kind >= 1 && kind <= 5;')
+                              '          int kind = _tuningDetails[mpListView1.SelectedIndices[0]].ChannelType;\n          btnEditTuningDetail.Enabled = menuButtonEdit.Enabled = kind >= 1 && kind <= 4;')
         if rel=='Dialogs/FormChooseTuningDetailType.cs':
             for button,kind in ((7,0),(6,7)):
                 old='      if (mpRadioButton'+str(button)+'.Checked)\n      {\n        return '+str(kind)+';\n      }\n'
