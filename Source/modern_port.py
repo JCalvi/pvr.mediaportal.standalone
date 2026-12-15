@@ -142,6 +142,15 @@ def port_source(path,text,assembly):
         old='TimeZone.CurrentTimeZone.ToLocalTime(dt)'
         if text.count(old)!=1: raise ValueError('Unexpected update timestamp')
         text=text.replace(old,'TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(dt, DateTimeKind.Utc), TimeZoneInfo.Local)')
+    if name=='WorldTimeZone.cs':
+        # All seven instance members are implemented by this class itself.
+        # Keep its historical conversion rules, but use the modern local zone.
+        old='public class WorldTimeZone : TimeZone'
+        if text.count(old)!=1 or text.count('public override ')!=7:
+            raise ValueError('Unexpected WorldTimeZone implementation')
+        text=text.replace(old,'public class WorldTimeZone')
+        text=text.replace('public override ','public ')
+        text=text.replace('CurrentTimeZone.', 'System.TimeZoneInfo.Local.')
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
