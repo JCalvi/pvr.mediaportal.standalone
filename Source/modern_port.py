@@ -1,0 +1,122 @@
+"""Targeted source adaptations for the net10.0-windows candidate.
+
+Only applied to generated source copies; the pinned original source and the
+stable .NET Framework release are unchanged. Unsupported features are not
+silently replaced with no-op implementations.
+"""
+import re
+from pathlib import Path
+
+def between(s,a,b,new):
+    start=s.index(a)
+    end=s.index(b,start)
+    return s[:start]+new+s[end:]
+
+def port_source(path,text,assembly):
+    name=Path(path).name
+    # The modern runtime uses the same private config but does not mutate the
+    # ConfigurationManager cache, which may be read-only.
+    text=re.sub(r'\b(?:System\.Configuration\.)?(?:ConfigurationManager|ConfigurationSettings)\.AppSettings\b',
+                'MPStandalone.Runtime.Settings.AppSettings',text)
+    text=text.replace('AppDomain.CurrentDomain.SetupInformation.ConfigurationFile',
+                      'MPStandalone.Runtime.Settings.ConfigurationFile')
+    text=text.replace('AppDomain.CurrentDomain.SetupInformation.ApplicationBase','AppContext.BaseDirectory')
+    text=text.replace('using System.Runtime.Remoting;','')
+    if assembly=='Gentle.Common' and name=='SystemSettings.cs':
+        text=text.replace('using System.Web;','')
+        text=between(text,'\t\tprivate static string GetMachineName()','\t\tprivate static string GetSystemPath()',
+                     '\t\tprivate static string GetMachineName() { return System.Environment.MachineName; }\n\n')
+        text=between(text,'\t\tprivate static string GetWebPath()','\t\t#endregion',
+                     '\t\tprivate static string GetWebPath() { return GetSystemPath(); }\n'
+                     '\t\tprivate static string GetWebSessionID() { return null; }\n')
+    if assembly=='Gentle.Common' and name=='TypeConverter.cs':
+        text=text.replace('using System.Runtime.Serialization.Formatters.Binary;','')
+        text=between(text,'\t\tpublic object CloneDeep( object obj )','\t\t#endregion',
+                     '''        public object CloneDeep(object obj)
+        {
+            if (obj == null) return null;
+            var serializer = new System.Runtime.Serialization.DataContractSerializer(obj.GetType());
+            using (var stream = new System.IO.MemoryStream())
+            {
+                serializer.WriteObject(stream, obj);
+                stream.Position = 0;
+                return serializer.ReadObject(stream);
+            }
+        }
+''')
+    if assembly=='Gentle.Framework' and name=='ObjectView.cs':
+        text=text.replace('using System.Web.UI.WebControls;','')
+        text=between(text,'\t\tprivate ArrayList GetGridColumns(','\t\t#region Properties','')
+    if assembly=='PowerScheduler.Interfaces' and name=='EPGWakeupConfig.cs':
+        text=text.replace('using System.Runtime.Serialization.Formatters.Binary;','')
+        text=between(text,'    public EPGWakeupConfig(string serializedConfig)','    public override bool Equals',
+                     '''    public EPGWakeupConfig(string serializedConfig)
+    {
+      // The PowerScheduler plugin is not shipped. Accept only the new explicit
+      // value format, never deserialize a legacy BinaryFormatter object graph.
+      if (String.IsNullOrEmpty(serializedConfig) || !serializedConfig.StartsWith("json:")) return;
+      var options = new System.Text.Json.JsonSerializerOptions { IncludeFields = true };
+      var cfg = System.Text.Json.JsonSerializer.Deserialize<EPGWakeupConfig>(serializedConfig.Substring(5),options);
+      if (cfg == null) throw new InvalidDataException("Invalid wakeup configuration.");
+      Hour=cfg.Hour; Minutes=cfg.Minutes; Days=cfg.Days; LastRun=cfg.LastRun;
+    }
+    public string SerializeAsString()
+    {
+      return "json:"+System.Text.Json.JsonSerializer.Serialize(this,
+        new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
+    }
+
+''')
+    if assembly=='TvControl' and name=='Util.cs':
+        text=between(text,'    public TResult Run(Func<TResult> function)','    /// <summary>\n    /// \n    /// Executes',
+                     '''    public TResult Run(Func<TResult> function)
+    {
+      if (function == null) throw new ArgumentNullException("function");
+      // The pipe itself owns the deadline; never abort the caller or continue
+      // mutating a ref argument on a detached worker.
+      int previous=PipeRequest.Deadline;
+      PipeRequest.Deadline=_timeout;
+      try { return function(); }
+      finally { PipeRequest.Deadline=previous; }
+    }
+
+''')
+    if name=='PipeTransport.cs':
+        text=text.replace('readonly MemoryStream data=new MemoryStream();',
+                          '[ThreadStatic] internal static int Deadline;\n        readonly MemoryStream data=new MemoryStream();')
+        text=text.replace('pipe.Connect(5000);','int limit=Deadline>0?Deadline:600000;\n                pipe.Connect(Math.Min(5000,limit));')
+        text=text.replace('null,600000,Timeout.Infinite))\n                {\n                    PipeWire.SendFrame',
+                          'null,limit,Timeout.Infinite))\n                {\n                    PipeWire.SendFrame')
+        text=text.replace('new NamedPipeServerStream(PipeWire.Name,PipeDirection.InOut,9,',
+                          'NamedPipeServerStreamAcl.Create(PipeWire.Name,PipeDirection.InOut,9,')
+    if assembly=='TvService' and name=='Service1.cs':
+        text=text.replace('using System.Configuration.Install;','')
+        # The service installer/SCM shell is not used by the standalone host.
+        text=between(text,'  public partial class Service1 : ServiceBase','  public class TvServiceThread','')
+        text=between(text,'      try\n      {\n        Log.Debug("Setting up EventWaitHandle',
+                     '\n    }\n\n    public static bool Started',
+                     '      _InitializedEvent = new EventWaitHandle(false, EventResetMode.ManualReset);')
+    if assembly=='TvService' and name=='TVController.cs':
+        text=text.replace('private Thread heartBeatMonitorThread;',
+            '''private Thread heartBeatMonitorThread;
+    private readonly ManualResetEvent heartbeatStop = new ManualResetEvent(false);
+    private void StopHeartbeatMonitor()
+    {
+      heartbeatStop.Set();
+      if (heartBeatMonitorThread != null && heartBeatMonitorThread != Thread.CurrentThread &&
+          heartBeatMonitorThread.IsAlive && !heartBeatMonitorThread.Join(5000))
+        throw new TimeoutException("Heartbeat monitor did not stop.");
+    }''')
+        text=text.replace('heartBeatMonitorThread.Abort();','StopHeartbeatMonitor();')
+        text=text.replace('heartBeatMonitorThread = new Thread(HeartBeatMonitor);',
+                          'heartbeatStop.Reset();\n      heartBeatMonitorThread = new Thread(HeartBeatMonitor);')
+        text=text.replace('!Service1.HasThreadCausedAnUnhandledException(heartBeatMonitorThread)',
+                          'heartBeatMonitorThread != Thread.CurrentThread')
+        start=text.index('private void HeartBeatMonitor()')
+        end=text.index('public bool IsOwner(',start)
+        block=text[start:end]
+        block=block.replace('while (true)','while (!heartbeatStop.WaitOne(0))',1)
+        block=block.replace('Thread.Sleep(HEARTBEAT_MAX_SECS_EXCEED_ALLOWED * 1000);',
+                            'if (heartbeatStop.WaitOne(HEARTBEAT_MAX_SECS_EXCEED_ALLOWED * 1000)) return;')
+        text=text[:start]+block+text[end:]
+    return text
