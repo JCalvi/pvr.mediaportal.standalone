@@ -173,7 +173,14 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
     finally:
         if ui.poll() is None: ui.terminate()
         ui.wait(timeout=10)
-    subprocess.run([host,'--stop'],timeout=40,check=True)
+    # Keep a client blocked waiting for its next command during shutdown.
+    # The server must close the socket and release its worker without aborting.
+    with socket.create_connection(('127.0.0.1',9596),timeout=10) as idle:
+        idle.sendall(b'PVRclientXBMC:0-1\n')
+        with idle.makefile('rb') as lines:
+            assert lines.readline(2048).startswith(b'Protocol-Accept:')
+            subprocess.run([host,'--stop'],timeout=40,check=True)
+            assert lines.read(1)==b'', 'Listener did not close idle client'
     start()
     assert previous.exists() and not (runtime/'1.0.9').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.

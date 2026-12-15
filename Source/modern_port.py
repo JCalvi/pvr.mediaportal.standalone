@@ -122,6 +122,16 @@ def port_source(path,text,assembly):
         # Keep the hash algorithm (persistent device identity), but avoid the
         # obsolete implementation class and dispose the provider.
         text=text.replace('new SHA1Managed().ComputeHash(data)','SHA1.HashData(data)')
+    if assembly=='TvLibrary.Interfaces' and name=='DvbConditionalAccess.cs':
+        # The MMI protocol counts bytes, not UTF-16 code units. Match the
+        # existing ASCII decoder for CAM enquiries and preserve length fields.
+        old='char[] answerChars = answer.ToCharArray();'
+        if text.count(old)!=1: raise ValueError('Unexpected CAM answer encoding')
+        text=text.replace(old,'byte[] answerChars = System.Text.Encoding.ASCII.GetBytes(answer);')
+    if assembly=='TVLibrary' and name=='TechnoTrendAPI.cs':
+        old='csInfo->pMenuTitleString != null'
+        if text.count(old)!=1: raise ValueError('Unexpected TechnoTrend title pointer')
+        text=text.replace(old,'csInfo->pMenuTitleString != IntPtr.Zero')
     if assembly=='TVLibrary' and name=='FileAccess.cs':
         # Preserve Windows ACL semantics using the modern FileInfo APIs.
         text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.GetAccessControl(new global::System.IO.FileInfo(\1))',text)

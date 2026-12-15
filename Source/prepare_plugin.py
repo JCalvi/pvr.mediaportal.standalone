@@ -20,16 +20,11 @@ def prepare_plugin(work):
     sources=[src/item.get('Include').replace('\\','/') for item in proj.findall('.//{*}Compile')]
     listener=src/'Listener.cs'
     if listener not in sources: raise ValueError('Missing listener')
-    text=listener.read_text(encoding='utf-8-sig')
-    start=text.index('private void CreateTCPListener()')
-    end=text.index('public Listener(int listenport)',start)
-    text=text[:start]+'''private void CreateTCPListener()
-        {
-            tcpListener = new TcpListener(IPAddress.Loopback, port);
-            tcpListener.ExclusiveAddressUse = true;
-        }
-
-        '''+text[end:]
+    # Use the reviewed cooperative listener for the pinned plugin. The wire
+    # protocol and command handlers remain upstream.
+    original=listener.read_text(encoding='utf-8-sig')
+    if original.count('.Abort()')!=2: raise ValueError('Unexpected pinned listener')
+    text=Path(__file__).with_name('ModernKodiListener.cs').read_text(encoding='utf-8')
     if 'IPAddress.Any' in text or 'IPv6Any' in text: raise ValueError('Unexpected wildcard listener')
     listener.write_text(text,encoding='utf-8-sig')
     # Generate WinForms resources from the pinned project's editable files.
