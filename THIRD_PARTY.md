@@ -1,3 +1,7 @@
+# 1.0.6 digital broadcast candidate
+
+Castle packages and analogue/IPTV filters are no longer shipped; fixed provider registration replaces the IoC container. log4net remains referenced by Gentle and other legacy logging paths. Source changes are in the build scripts; both Windows candidates require validation before release. Historical audit follows.
+
 # 1.0.4 x64-only release
 
 The same signed NuGet packages are retained. The x64 SQLite native member is SHA-256-locked to the identical hash observed in both successful preview builds (run 49447207877). All native and rebuilt managed images passed x64 checks; pure IL dependencies are architecture-neutral. Owner confirmed Kodi 21 hardware operation. Historical audit below remains for provenance.

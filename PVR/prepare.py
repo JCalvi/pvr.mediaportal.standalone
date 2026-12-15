@@ -39,7 +39,7 @@ edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine
      ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
     if (!port) return ADDON_STATUS_UNKNOWN;
     CSettings::Get().SetLocalPort(port);'''),
-     ('Creating MediaPortal PVR-Client','Creating KodiTV PVR client'))
+     ('Creating MediaPortal PVR-Client','Creating MediaPortal PVR Standalone client'))
 edit('settings.h',('  bool Load();','  bool Load();\n  void SetLocalPort(int port) { m_szHostname = "127.0.0.1"; m_iPort = port; }'))
 p=out/'src/settings.cpp'
 s=p.read_text()
@@ -84,7 +84,7 @@ with po.open('a',encoding='utf-8') as f:
 versions=(sdk/'kodi/versions.h').read_text()
 def define(key):
     return re.search(r'#define\s+'+key+r'\s+"([^"]+)"',versions)[1]
-addon=ET.Element('addon',{'id':'pvr.mediaportal.standalone','name':'MediaPortal PVR Standalone Client','version':'1.0.5','provider-name':'JCalvi'})
+addon=ET.Element('addon',{'id':'pvr.mediaportal.standalone','name':'MediaPortal PVR Standalone Client','version':'1.0.6','provider-name':'JCalvi'})
 req=ET.SubElement(addon,'requires')
 for dep in ['GLOBAL_VERSION_'+k for k in ['MAIN','GENERAL','GUI','FILESYSTEM','NETWORK','TOOLS']]+['INSTANCE_VERSION_PVR']:
     name='ADDON_'+dep
