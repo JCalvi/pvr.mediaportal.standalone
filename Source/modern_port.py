@@ -290,6 +290,19 @@ def port_source(path,text,assembly):
       }
 
 '''+text[end:]
+    if assembly=='DirectShowLib' and name=='BDAIface.cs':
+        # Native unsigned COM parameters are intentionally not CLS compliant.
+        for signature in ('int TuneByChannel([In] ushort usVirtualChannel);',
+                          'int put_Range([In] ulong ulRange);',
+                          'int get_Range([Out] out ulong pulRange);'):
+            if text.count(signature)!=1: raise ValueError('Unexpected BDA signature')
+            text=text.replace(signature,'[System.CLSCompliant(false)]\n    '+signature)
+    if assembly=='DirectShowLib' and name=='Uuids.cs':
+        # Preserve the distinct FourCC values while giving each a CLS-safe name.
+        for old in ('xvid','dx50','divx'):
+            text=text.replace('Guid '+old+' =','Guid '+old.upper()+'Lowercase =')
+    for old in ('xvid','dx50','divx'):
+        text=text.replace('MediaSubType.'+old,'MediaSubType.'+old.upper()+'Lowercase')
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
