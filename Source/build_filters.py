@@ -239,6 +239,18 @@ def main():
     # Remove only the stale package existence check. The actual compile/link
     # still fails normally if a required header or library is absent.
     import re
+    # TsReader is direct-file only. Remove the actual client translation unit,
+    # project reference, linker dependencies and include search paths.
+    reader_project=filters/'TsReader/TsReader.vcxproj'
+    project_text=reader_project.read_text(encoding='utf-8-sig')
+    project_text,n=re.subn(r'(?m)^[ \t]*<Cl(?:Compile|Include) Include="source\\RTSP[^"]+" />\n','',project_text)
+    if n!=4: raise ValueError('Unexpected TsReader RTSP project items')
+    project_text,n=re.subn(r'(?ms)^[ \t]*<ProjectReference Include="[^"]*LiveMedia555[^"]*">.*?</ProjectReference>\n','',project_text)
+    if n!=1: raise ValueError('Unexpected TsReader Live555 project reference')
+    project_text=re.sub(r'[^;<>]*LiveMedia555[^;<>]*;', '', project_text, flags=re.I)
+    if re.search('livemedia555|RTSPClient',project_text,re.I):
+        raise ValueError('Remaining TsReader Live555 project dependency')
+    reader_project.write_text(project_text,encoding='utf-8-sig')
     for rel in PROJECTS:
         project = filters/rel
         text = project.read_text(encoding='utf-8-sig')
