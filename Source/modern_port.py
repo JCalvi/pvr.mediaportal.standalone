@@ -198,6 +198,22 @@ def port_source(path,text,assembly):
         return;
       }
       if (workerFinished != null) workerFinished(responseStrings, responseCode, targetURL);'''+text[end:]
+    if name=='TvCardDvbSS2.cs':
+        # Use the inherited filter field so base graph teardown releases it.
+        old='    private IBaseFilter _infTeeMain;\n'
+        if text.count(old)!=1: raise ValueError('Unexpected SS2 tee field')
+        text=text.replace(old,'')
+    if name=='TunerPbdaCableCard.cs':
+        # Explicitly retain the existing derived cleanup dispatch.
+        old='protected void Decompose()'
+        if text.count(old)!=1: raise ValueError('Unexpected PBDA cleanup')
+        text=text.replace(old,'protected new void Decompose()')
+    if name=='Twinhan.cs':
+        # Native code populates this inline string via the marshaler.
+        # A constructor also defines the default for managed-created items.
+        old='[MarshalAs(UnmanagedType.ByValTStr, SizeConst = 42)] public String MenuItem;'
+        if text.count(old)!=1: raise ValueError('Unexpected Twinhan menu item')
+        text=text.replace(old,old+'\n      public MMIItem() { MenuItem = null; }')
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
