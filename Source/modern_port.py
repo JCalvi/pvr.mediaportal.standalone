@@ -303,6 +303,16 @@ def port_source(path,text,assembly):
             text=text.replace('Guid '+old+' =','Guid '+old.upper()+'Lowercase =')
     for old in ('xvid','dx50','divx'):
         text=text.replace('MediaSubType.'+old,'MediaSubType.'+old.upper()+'Lowercase')
+    if name=='HybridCard.cs':
+        # Each wrapper corresponds to one physical/logical card. Forward the
+        # actual allocation notification, including its original subchannel ID.
+        old='public event OnNewSubChannelDelegate OnNewSubChannelEvent;'
+        if text.count(old)!=1: raise ValueError('Unexpected hybrid event')
+        text=text.replace(old,'''public event OnNewSubChannelDelegate OnNewSubChannelEvent
+    {
+      add { _internalCard.OnNewSubChannelEvent += value; }
+      remove { _internalCard.OnNewSubChannelEvent -= value; }
+    }''')
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
