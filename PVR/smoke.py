@@ -9,7 +9,7 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.6'
+assert version=='1.0.7'
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'MPStandalone.exe'
 bundle=folder/'MPStandalone.Bundle.exe'
@@ -114,11 +114,11 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.7')
+    (upgrade/'runtime.version').write_text('1.0.8')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.7').exists()
+    assert previous.exists() and (runtime/'1.0.8').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
     ps=Path(os.environ['WINDIR'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
     probe="""$ErrorActionPreference='Stop'
@@ -147,10 +147,24 @@ foreach ($endpoint in $listeners) {
 }
 if (@($listeners | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count) { throw 'Non-local listener' }
 if (@($udp | Where-Object { $_.LocalAddress -notin '127.0.0.1','::1' }).Count) { throw 'Non-local UDP endpoint' }
-if (9596 -notin $listeners.LocalPort -or 31456 -notin $listeners.LocalPort) { throw 'Missing local listener' }
+if (9596 -notin $listeners.LocalPort -or 31456 -in $listeners.LocalPort) { throw 'Missing PVR listener or unexpected legacy control listener' }
 """
     subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',check],
                    env=dict(os.environ,EXPECTED_HOST=str(host)),check=True,timeout=45)
+    # Exercise the actual engine from another process using the named pipe.
+    pipe_check="""$ErrorActionPreference='Stop'
+[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'TvLibrary.Interfaces.dll')) | Out-Null
+[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'TvControl.dll')) | Out-Null
+if (![TvControl.RemoteControl]::IsConnected) { throw 'Named pipe unavailable' }
+$c=[TvControl.RemoteControl]::Instance
+if ($c.Cards -lt 0) { throw 'Invalid card count' }
+$db='';$provider=''
+$c.GetDatabaseConnectionString([ref]$db,[ref]$provider)
+if ($provider -ne 'SQLite' -or !$db.Contains('MP2TVE_3.s3db')) { throw 'Invalid controller database' }
+Write-Host 'Real named pipe controller responded with card count and SQLite connection information'
+"""
+    subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',pipe_check],
+                   cwd=engine,check=True,timeout=45)
     with socket.create_connection(('127.0.0.1',9596),timeout=10) as sock:
         with sock.makefile('rb') as lines:
             for command in ['PVRclientXBMC:0-1','GetBackendName:','GetChannelCount:']:
@@ -169,7 +183,7 @@ $ui=Get-Process -Id $env:SETUP_PID
 Write-Host ('SetupTv window '+$ui.MainWindowTitle)
 $callbacks=@(Get-NetTCPConnection -State Listen | Where-Object { $_.OwningProcess -eq $ui.Id })
 foreach ($cb in $callbacks) { Write-Host ('SetupTv TCP '+$cb.LocalAddress+' port '+$cb.LocalPort) }
-if (!$callbacks.Count -or @($callbacks | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count) { throw 'Expected local configuration callback' }
+if ($callbacks.Count) { throw 'Configuration must not listen on TCP' }
 Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Object { Write-Host ('SetupTv UDP '+$_.LocalAddress+' port '+$_.LocalPort) }
 """
         subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',probe_ui],
@@ -179,7 +193,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
         ui.wait(timeout=10)
     subprocess.run([host,'--stop'],timeout=40,check=True)
     start()
-    assert previous.exists() and not (runtime/'1.0.7').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.8').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'

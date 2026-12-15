@@ -62,8 +62,38 @@ def prepare(repo, out):
     (out/'LocalDeviceDetector.cs').write_text(detector,encoding='utf-8-sig')
     change('TVController.cs','private DeviceDetector _deviceDetector;', 'private LocalDeviceDetector _deviceDetector;')
     change('TVController.cs','new DeviceDetector(this)', 'new LocalDeviceDetector(this)')
-    change('Service1.cs','_controller.Init();','''KodiTV.LocalNetwork.BindCallbacks();
-          _controller.Init();''')
+    # No remoting channel, object activation or callback listener. Code in the
+    # host uses the actual controller; the separate configuration process uses IPC.
+    service=out/'Service1.cs'
+    text=service.read_text(encoding='utf-8-sig')
+    a=text.index('      // setup the remoting channels')
+    b=text.index('\n    }\n',a)
+    text=text[:a]+text[b:]
+    a=text.index('    private void StartRemoting()')
+    b=text.index('    #endregion',a)
+    text=text[:a]+'''    private PipeControllerServer _pipe;
+    private void StartRemoting()
+    {
+      _pipe = new PipeControllerServer(_controller);
+    }
+
+    private void StopRemoting()
+    {
+      if (_pipe != null) { _pipe.Dispose(); _pipe = null; }
+      RemoteControl.AttachLocal(null);
+    }
+
+'''+text[b:]
+    text=text.replace('using System.Runtime.Remoting;','')
+    text=text.replace('_controller.Init();','RemoteControl.AttachLocal(_controller);\n          _controller.Init();')
+    service.write_text(text,encoding='utf-8-sig')
+    path=out/'TVController.cs'
+    text=path.read_text(encoding='utf-8-sig')
+    text=text.replace('TVController : MarshalByRefObject, IController','TVController : IController')
+    a=text.index('    #region MarshalByRefObject overrides')
+    b=text.index('    #endregion',a)+len('    #endregion')
+    text=text[:a]+text[b:]
+    path.write_text(text,encoding='utf-8-sig')
     # Never announce a healthy backend if TVE3 exhausted its retries.
     change('TVController.cs',r'Log.Write("TvControllerException: {0}\r\n{1}", ex.ToString(), ex.StackTrace);',
            'Log.Error("TV controller initialization failed: {0}", ex.ToString());')

@@ -25,7 +25,6 @@ namespace SetupTv
         static void OpenSettings()
         {
             string config = Path.Combine(Paths.Root, "Gentle.config");
-            LocalNetwork.BindCallbacks();
             IntegrationProviderHelper.Register(".", null);
             ConfigurationManager.AppSettings.Set("GentleConfigFile", config);
             Gentle.Common.Configurator.AddFileHandler(config);

@@ -21,7 +21,7 @@ PROJECTS = [
  ('Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll',T+'TvLibrary.IntegrationProvider.Interfaces/TvLibrary.IntegrationProvider.Interfaces.csproj','','System.Data System.Xml System.Xml.Linq System.Data.DataSetExtensions Microsoft.CSharp',()),
  ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Runtime.Remoting System.Web System.Xml',()),
  ('TVDatabase.dll',T+'TVDatabase/TVDatabase.csproj','Gentle.Common.dll Gentle.Framework.dll TvLibrary.Interfaces.dll','System.Data System.Xml',()),
- ('TvControl.dll',T+'TvControl/TvControl.csproj','TvLibrary.Interfaces.dll','System.Data System.Runtime.Remoting System.Windows.Forms System.Xml',()),
+ ('TvControl.dll',T+'TvControl/TvControl.csproj','TvLibrary.Interfaces.dll','System.Data System.Runtime.Serialization System.Windows.Forms System.Xml',()),
  ('TvLibrary.Utils.dll',T+'TvLibrary.Utils/TvLibrary.Utils.csproj','TvLibrary.Interfaces.dll','System.Data System.Web System.Windows.Forms System.Xml Microsoft.CSharp',()),
  ('SetupControls.dll',T+'SetupControls/SetupControls.csproj','Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TVDatabase.dll','System.Data System.Drawing System.Windows.Forms System.Xml',()),
  ('PowerScheduler.Interfaces.dll',C+'PowerScheduler.Interfaces/PowerScheduler.Interfaces.csproj','','System.Data System.Xml',('-unsafe',)),
@@ -97,6 +97,26 @@ namespace TvLibrary.Interfaces.Integration
 }
 ''',encoding='utf-8-sig')
             sources=[p for p in sources if p.name!='Instantiator.cs']
+        if name=='TvLibrary.Interfaces.dll':
+            callback=proj.parent/'Interfaces/TvPluginCallback.cs'
+            text=callback.read_text(encoding='utf-8-sig')
+            text=text.replace('using System.Runtime.Remoting;','')
+            text=text.replace(' : MarshalByRefObject','')
+            text=text.replace('    public override object InitializeLifetimeService()\n    {\n      return null;\n    }','')
+            if 'MarshalByRefObject' in '\n'.join(l for l in text.splitlines() if not l.strip().startswith('//')) or 'override object InitializeLifetimeService' in text:
+                raise ValueError('Unexpected CI callback source')
+            callback.write_text(text,encoding='utf-8-sig')
+        if name=='TvControl.dll':
+            here=Path(__file__).resolve().parent
+            from generate_pipe import generate
+            original=proj.parent/'RemoteControl.cs'
+            text=original.read_text(encoding='utf-8-sig')
+            header=text[:text.index('using System;')]
+            original.write_text(header+(here/'PipeRemoteControl.cs').read_text(encoding='utf-8'),encoding='utf-8-sig')
+            stub=work/'GeneratedController.cs'
+            fake=work/'PipeTestController.cs'
+            generate(proj.parent/'Controller.cs',stub,fake)
+            sources.extend([stub,here/'PipeTransport.cs'])
         extra = list(flags)
         if project.startswith(G):
             extra.append('-keyfile:'+str(proj.parent/'Gentle.snk'))
@@ -106,3 +126,9 @@ namespace TvLibrary.Interfaces.Integration
             extra += generate_resources(proj,dest)
         print('Rebuilding',name,flush=True)
         compile_cs(name,sources,refs,framework,extra)
+        if name=='TvControl.dll' and os.environ.get('GITHUB_ACTIONS')=='true':
+            compile_cs('PipeSelfTest.exe',[fake,here/'PipeSelfTest.cs'],'TvControl.dll TvLibrary.Interfaces.dll','')
+            try:
+                subprocess.run([Path(__file__).resolve().parents[1]/'Engine/PipeSelfTest.exe'],check=True,timeout=40)
+            finally:
+                (Path(__file__).resolve().parents[1]/'Engine/PipeSelfTest.exe').unlink()

@@ -63,6 +63,17 @@ sys.path.insert(0,str(root/'Source'))
 from verify_dependencies import verify
 verify(engine,root/'dependency-notices')
 check_database_dependencies()
+# Ensure the shipped controller and service cannot activate the old remoting
+# transport. The framework still contains historical types; check actual metadata.
+for name in ('TvControl.dll','TvService.exe','MPStandalone.exe','MPStandalone.Setup.exe'):
+    image=dnfile.dnPE(str(engine/name))
+    try:
+        for ref in image.net.mdtables.TypeRef.rows:
+            namespace=str(ref.TypeNamespace)
+            require(not namespace.startswith('System.Runtime.Remoting') and
+                    str(ref.TypeName)!='BinaryFormatter',name+' references legacy transport '+namespace+'.'+str(ref.TypeName))
+    finally: image.close()
+print('Verified controller, host and configuration have no legacy remoting transport references')
 # Every native image and rebuilt managed image must be x64. Only the four
 # untouched pure-IL NuGet libraries may use an AnyCPU PE32 container.
 from build_filters import OUTPUTS

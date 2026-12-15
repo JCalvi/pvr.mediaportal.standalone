@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
         'System.Data System.Xml System.ServiceProcess System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing System.Web System.Web.Services System.Deployment',
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
-# Setup is a remoting client. Only the host may bind the controller endpoint.
+# Setup uses the same managed configuration; its controller transport is named pipes.
 # All managed engine code is rebuilt; redirect any third-party strong-name
 # references to the actual NuGet assembly identity, not the package version.
 import re
@@ -104,6 +104,4 @@ for name in ('log4net','System.Data.SQLite'):
         binding=f'<dependentAssembly><assemblyIdentity name="{name}" publicKeyToken="{token}" culture="neutral" /><bindingRedirect oldVersion="0.0.0.0-{version}" newVersion="{version}" /></dependentAssembly>'
         config=config.replace('</assemblyBinding>',binding+'\n    </assemblyBinding>')
 (engine/'MPStandalone.exe.config').write_text(config)
-start=config.index('<system.runtime.remoting>')
-end=config.index('</system.runtime.remoting>')+len('</system.runtime.remoting>')
-(engine/'MPStandalone.Setup.exe.config').write_text(config[:start]+config[end:])
+(engine/'MPStandalone.Setup.exe.config').write_text(config)

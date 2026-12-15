@@ -231,7 +231,7 @@ namespace KodiTV
                     using (var tx = db.BeginTransaction())
                     {
                         command.Transaction = tx;
-                        // TVE3 derives tuner and EPG remoting targets from the server row.
+                        // TVE3 derives tuner and EPG controller targets from the server row.
                         if (imported)
                         {
                             // Do not execute a deletion queue copied from another installation.
@@ -257,7 +257,7 @@ namespace KodiTV
                         command.CommandText = "INSERT INTO setting(tag,value) SELECT 'TVServerKodi.port','9596' WHERE NOT EXISTS (SELECT 1 FROM setting WHERE tag='TVServerKodi.port')";
                         command.ExecuteNonQuery();
                         command.CommandText = "SELECT value FROM setting WHERE tag='TVServerKodi.port'";
-                        if (!Int32.TryParse(Convert.ToString(command.ExecuteScalar()), out pluginPort) || pluginPort < 1 || pluginPort > 65535 || pluginPort == 31456)
+                        if (!Int32.TryParse(Convert.ToString(command.ExecuteScalar()), out pluginPort) || pluginPort < 1 || pluginPort > 65535)
                             throw new InvalidDataException("Invalid TVServerKodi port.");
                         tx.Commit();
                         if (File.Exists(pending)) File.Delete(pending);
@@ -329,7 +329,7 @@ namespace KodiTV
             // Avoid creating a second PVR user. Disconnecting a PVR client
             // runs StopTimeshift under the shared plugin command mutex.
             TvControl.RemoteControl.HostName = "127.0.0.1";
-            Report("MediaPortal PVR Standalone 1.0.6 x64. TV control host: " + TvControl.RemoteControl.HostName);
+            Report("MediaPortal PVR Standalone 1.0.7 x64. TV control host: " + TvControl.RemoteControl.HostName);
             bool listening = false;
             for (int i = 0; i < 50 && worker.IsAlive; i++)
             {

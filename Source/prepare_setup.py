@@ -126,7 +126,7 @@ def prepare_setup(repo, mp2, out):
             a=text.index('        bool needRestart = false;')
             b=text.index('    private void timer1_Tick',a)
             text=text[:a]+'''        if (_ourServer.RtspPort == newRtspPort) return;
-        if (newRtspPort < 1 || newRtspPort == 31456 ||
+        if (newRtspPort < 1 ||
             newRtspPort.ToString() == new TvBusinessLayer().GetSetting("TVServerKodi.port","9596").Value)
         {
           MessageBox.Show("Choose a different RTSP port. The original settings have been retained.");
