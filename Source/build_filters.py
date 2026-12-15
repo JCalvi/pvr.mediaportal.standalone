@@ -150,6 +150,31 @@ def main():
     scalar_keys('LiveMedia555/liveMedia/RTPInterface.cpp', [["(char const*)(long)sockNum","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",2],["(char const*)(long)(sockNum)","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",1],["(char const*)(long)streamChannelId","reinterpret_cast<char const*>(static_cast<uintptr_t>(streamChannelId))",3]])
     scalar_keys('LiveMedia555/liveMedia/RTSPServer.cpp', [["(char const*)socketNum","reinterpret_cast<char const*>(static_cast<intptr_t>(socketNum))",7]])
     scalar_keys('StreamingServer/Source/TsMPEG2TransportStreamFramer.cpp', [["(char*)pid","reinterpret_cast<char*>(static_cast<uintptr_t>(pid))",2]])
+    # Log numeric MPEG start codes as numbers, not invented addresses.
+    native_edit('LiveMedia555/liveMedia/MPEG1or2VideoRTPSink.cpp',
+                ('<< (void*)startCode', '<< startCode'))
+    native_edit('LiveMedia555/liveMedia/MPEG1or2VideoStreamFramer.cpp',
+                ('<< (void*)next4Bytes', '<< next4Bytes'))
+    native_edit('LiveMedia555/liveMedia/MPEG4VideoStreamFramer.cpp',
+                ('<< (void*)next4Bytes', '<< next4Bytes'))
+    # The upstream example DeviceSource has no input data. Its zero-length
+    # frame must not pass an invalid placeholder address to memmove.
+    native_edit('LiveMedia555/liveMedia/DeviceSource.cpp',
+                ('(u_int8_t*)0xDEADBEEF', 'NULL'),
+                ('memmove(fTo, newFrameDataStart, fFrameSize);',
+                 'if (fFrameSize != 0 && newFrameDataStart != NULL) memmove(fTo, newFrameDataStart, fFrameSize);'))
+    # Match the declared MSBuild output to the existing library locations;
+    # downstream consumers retain their original link paths.
+    for rel,old,new in (
+        ('baseclasses/BaseClasses.vcxproj', '<OutDir>Release\\</OutDir>',
+         '<OutDir>Release\\</OutDir><TargetName>strmbase</TargetName>'),
+        ('DvbCoreUtils/DvbCoreUtils.vcxproj', '<OutDir>.\\bin\\Release\\</OutDir>',
+         '<OutDir>..\\shared\\</OutDir>'),
+    ):
+        project=filters/rel
+        data=project.read_bytes()
+        if data.count(old.encode('ascii'))!=1: raise ValueError('Unexpected x64 library output '+rel)
+        project.write_bytes(data.replace(old.encode('ascii'),new.encode('ascii')))
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained

@@ -72,6 +72,11 @@ scalar_keys('liveMedia/RTPSink.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t
 scalar_keys('liveMedia/RTPSource.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
 scalar_keys('liveMedia/MediaSession.cpp', [["(char const*)key","reinterpret_cast<char const*>(static_cast<uintptr_t>(key))",2]])
 scalar_keys('liveMedia/MPEG2TransportStreamFramer.cpp', [["(char*)pid","reinterpret_cast<char*>(static_cast<uintptr_t>(pid))",2]])
+# The upstream MSVC release macro expands to a comma expression, which
+# evaluates discarded arguments. A variadic no-op matches the other compiler
+# branch and leaves the existing TSREADER_DEBUG logging path unchanged.
+edit('lib/tsreader/TSDebug.h',
+     ('#ifdef _MSC_VER\n#define TSDEBUG\n#else\n#define TSDEBUG(...)\n#endif', '#define TSDEBUG(...) ((void)0)'))
 edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine();'),
      ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
     if (!port) return ADDON_STATUS_UNKNOWN;
