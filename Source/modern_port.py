@@ -45,6 +45,14 @@ def port_source(path,text,assembly):
             }
         }
 ''')
+    if assembly=='Gentle.Framework' and name=='SqlResult.cs':
+        # SQLite already uses the generic error path in upstream Gentle.
+        # Preserve that behavior and the original exception, without importing
+        # the unused SQL Server provider merely for its exception number.
+        text=text.replace('using System.Data.SqlClient;','')
+        text=between(text,'\t\t\t// SQL Server specific:', '\n\t\t}\n',
+                     '\t\t\terrorCode = 42; // Existing non-SQL Server error code')
+        if 'SqlException' in text: raise ValueError('Unexpected SQL Server exception reference')
     if assembly=='Gentle.Framework' and name=='ObjectView.cs':
         text=text.replace('using System.Web.UI.WebControls;','')
         text=between(text,'\t\tprivate ArrayList GetGridColumns(','\t\t#region Properties','')
