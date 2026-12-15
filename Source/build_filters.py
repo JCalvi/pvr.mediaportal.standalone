@@ -124,6 +124,27 @@ def main():
     native_edit('StreamingServer/Source/TSThread.cpp',
                 ('unsigned long m_threadHandle = _beginthread', 'uintptr_t threadToken = _beginthread'),
                 ('if (m_threadHandle == (unsigned long)INVALID_HANDLE_VALUE)', 'if (threadToken == static_cast<uintptr_t>(-1))'))
+    # ONE_WORD_HASH_KEYS stores scalar IDs as pointer-sized opaque keys.
+    # Preserve unsigned ID values and avoid sign extension or truncation.
+    # These are never dereferenced; the table compares and hashes uintptr_t.
+    def scalar_keys(rel, changes):
+        path=filters/rel
+        raw=path.read_bytes()
+        for old,new,count in changes:
+            old,new=old.encode('ascii'),new.encode('ascii')
+            if raw.count(old)!=count: raise ValueError('Unexpected scalar key '+rel+': '+repr(old))
+            raw=raw.replace(old,new)
+        path.write_bytes(raw)
+    scalar_keys('LiveMedia555/liveMedia/MatroskaFile.cpp', [["(char const*)newTrack->trackNumber","reinterpret_cast<char const*>(static_cast<uintptr_t>(newTrack->trackNumber))",1],["(char const*)trackNumber","reinterpret_cast<char const*>(static_cast<uintptr_t>(trackNumber))",5]])
+    scalar_keys('LiveMedia555/liveMedia/OggFile.cpp', [["(char const*)newTrack->trackNumber","reinterpret_cast<char const*>(static_cast<uintptr_t>(newTrack->trackNumber))",1],["(char const*)trackNumber","reinterpret_cast<char const*>(static_cast<uintptr_t>(trackNumber))",4],["(char const*)resultTrackNumber","reinterpret_cast<char const*>(static_cast<uintptr_t>(resultTrackNumber))",1]])
+    scalar_keys('LiveMedia555/liveMedia/MediaSession.cpp', [["(char const*)key","reinterpret_cast<char const*>(static_cast<uintptr_t>(key))",2]])
+    scalar_keys('LiveMedia555/liveMedia/MPEG2TransportFileServerMediaSubsession.cpp', [["(char const*)clientSessionId","reinterpret_cast<char const*>(static_cast<uintptr_t>(clientSessionId))",2]])
+    scalar_keys('LiveMedia555/liveMedia/MPEG2TransportStreamFramer.cpp', [["(char*)pid","reinterpret_cast<char*>(static_cast<uintptr_t>(pid))",2]])
+    scalar_keys('LiveMedia555/liveMedia/OnDemandServerMediaSubsession.cpp', [["(char const*)clientSessionId","reinterpret_cast<char const*>(static_cast<uintptr_t>(clientSessionId))",4]])
+    scalar_keys('LiveMedia555/liveMedia/PassiveServerMediaSubsession.cpp', [["(char const*)clientSessionId","reinterpret_cast<char const*>(static_cast<uintptr_t>(clientSessionId))",4]])
+    scalar_keys('LiveMedia555/liveMedia/RTPSink.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
+    scalar_keys('LiveMedia555/liveMedia/RTPSource.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
+    scalar_keys('LiveMedia555/liveMedia/RTCP.cpp', [["(char*)(long)ssrc","reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc))",3],["(void*)(long)curTimeCount","reinterpret_cast<void*>(static_cast<uintptr_t>(curTimeCount))",1]])
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained

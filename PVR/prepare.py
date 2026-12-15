@@ -55,7 +55,7 @@ raw=header.read_bytes()
 try:
     raw.decode('utf-8-sig')
 except UnicodeDecodeError:
-    header.write_text(raw.decode('cp1252'),encoding='utf-8')
+    header.write_text(raw.decode('cp1252').replace('\r\n','\n').replace('\r','\n'),encoding='utf-8')
 edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine();'),
      ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
     if (!port) return ADDON_STATUS_UNKNOWN;
