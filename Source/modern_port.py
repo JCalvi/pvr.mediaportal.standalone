@@ -156,33 +156,6 @@ def port_source(path,text,assembly):
         old='this._fileName = fileName;'
         if text.count(old)!=1: raise ValueError('Unexpected pending deletion constructor')
         text=text.replace(old,'this._idPendingDeletion = 0;\n      '+old)
-    if assembly=='TVLibrary' and name=='RtspStreaming.cs':
-        # Resolve addresses directly, retaining the existing IPv4 selection
-        # and avoiding reverse DNS for a literal bind address.
-        if text.count('IPHostEntry local = Dns.GetHostByName(hostName);')!=1 or text.count('in local.AddressList')!=1:
-            raise ValueError('Unexpected RTSP address resolution')
-        text=text.replace('IPHostEntry local = Dns.GetHostByName(hostName);','IPAddress[] local = Dns.GetHostAddresses(hostName);')
-        text=text.replace('in local.AddressList','in local')
-        text=between(text,'    private IList<IPAddress> GetDefGatewayNetAddresses()',
-                     '    #endregion','''    private IList<IPAddress> GetDefGatewayNetAddresses()
-    {
-      var addresses = new List<IPAddress>();
-      foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-      {
-        if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-        var properties = nic.GetIPProperties();
-        bool gateway = false;
-        foreach (var g in properties.GatewayAddresses)
-          if (g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)) gateway = true;
-        if (!gateway) continue;
-        foreach (var addr in properties.UnicastAddresses)
-          if (addr.Address.AddressFamily == AddressFamily.InterNetwork) addresses.Add(addr.Address);
-      }
-      return addresses;
-    }
-
-''')
-        text=text.replace('using System.Management;','')
     if assembly=='TVServerKodi':
         # These form properties carry runtime state, not designer content.
         properties={'CreateShareForm.cs':'LocalPath','SetupForm.cs':'Plugin'}

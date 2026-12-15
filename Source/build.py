@@ -105,3 +105,7 @@ for name in ('MPStandalone','MPStandalone.Setup'):
 if os.environ.get('GITHUB_ACTIONS')=='true':
     compile_cs('ModernProbe.exe',[root/'Source/ModernProbe.cs'],'TvControl.dll TvLibrary.Interfaces.dll','')
 finish_modern()
+# A direct-file package must never inherit the discontinued native server.
+for path in engine.rglob('*'):
+    if path.is_file() and path.name.lower() in ('streamingserver.dll','livemedia555.dll','live555.dll'):
+        raise ValueError('Discontinued streaming binary in package: '+str(path))

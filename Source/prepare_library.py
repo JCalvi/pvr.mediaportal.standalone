@@ -10,7 +10,7 @@ def build_library(repo, work, compile_cs):
     lib=work
     # Only modify a disposable prepared tree, never the pinned source checkout.
     shutil.copytree(original,lib,ignore=shutil.ignore_patterns('bin','obj'))
-    removed=('Implementations/Dri','Implementations/Analog','Implementations/DVB/Graphs/DVBIP','Implementations/RadioWebStream')
+    removed=('Implementations/Dri','Implementations/Analog','Implementations/DVB/Graphs/DVBIP','Implementations/RadioWebStream','Streaming')
     for relative in removed:
         path=lib/relative
         if not path.is_dir(): raise ValueError('Missing discontinued source tree '+relative)

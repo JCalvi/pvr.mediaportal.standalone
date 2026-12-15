@@ -7,7 +7,7 @@ def prepare_setup(repo, mp2, out):
     src=repo/'TvEngine3/TVLibrary/SetupTv'
     out.mkdir()
     # Exclude only unsupported card setup and obsolete Windows service checks.
-    omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','SetupDatabaseForm',
+    omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','Sections/StreamingServer','SetupDatabaseForm',
              'Dialogs/FormAnalogTuningDetail','Dialogs/FormDVBIPTuningDetail','Dialogs/FormWebStreamTuningDetail','SearchSHOUTcast'}
     resources=generate_resources(src/'SetupTv.csproj',out,exclude={p+'.resx' for p in omitted})
     resources.append('-win32icon:'+str(src/'images/icon.mpConfig.ico'))
@@ -99,7 +99,7 @@ def prepare_setup(repo, mp2, out):
             for kind in ('Analog','DvbIP','Unknown'):
                 text,count=re.subn(r'(?m)^              case CardType\.'+kind+r':\n[\s\S]*?^                break;\n','',text)
                 if count!=1: raise ValueError('Unexpected setup card case '+kind)
-            for section in ('ThirdPartyChecks',):
+            for section in ('ThirdPartyChecks','StreamingServer'):
                 text=text.replace('AddSection(new '+section+'());','')
         if rel in ('Sections/TestService.cs','Sections/TestChannels.cs'):
             # The one-argument constructor uses Dns.GetHostName(). Reading Type
@@ -166,30 +166,6 @@ def prepare_setup(repo, mp2, out):
         return;
       }
       setting.Value = e.Item.Checked''').replace('The activated plugins will be started after you restart the TVService manually','Reopen Standalone TV Configuration to start newly enabled plugins.')
-        if rel=='Sections/StreamingServer.cs':
-            a=text.index('      string ourServerName')
-            b=text.index('      if (_ourServer.RtspPort',a)
-            text=text[:a]+'''      IpAddressComboBox.Items.Clear();
-      IpAddressComboBox.Items.Add(new IpAddressOption("Local (127.0.0.1)", "127.0.0.1"));
-      IpAddressComboBox.SelectedIndex = 0;
-      IpAddressComboBox.Enabled = false;
-'''+text[b:]
-            a=text.index('        bool needRestart = false;')
-            b=text.index('    private void timer1_Tick',a)
-            text=text[:a]+'''        if (_ourServer.RtspPort == newRtspPort) return;
-        if (newRtspPort < 1 ||
-            newRtspPort.ToString() == new TvBusinessLayer().GetSetting("TVServerKodi.port","9596").Value)
-        {
-          MessageBox.Show("Choose a different RTSP port. The original settings have been retained.");
-          return;
-        }
-        _ourServer.RtspPort = newRtspPort;
-        _ourServer.Persist();
-        MessageBox.Show("RTSP changes take effect when KodiTV next starts.");
-      }
-    }
-
-'''+text[b:]
         if rel=='Sections/TvTimeshifting.cs':
             text=text.replace('InitializeComponent();','''InitializeComponent();
       textBoxTimeShiftFolder.ReadOnly = true;

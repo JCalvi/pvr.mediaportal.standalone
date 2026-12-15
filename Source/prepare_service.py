@@ -197,6 +197,8 @@ def prepare(repo, out):
         pos=text.index(signature)
         text=remove_block(text,signature)
         text=text[:pos]+signature+' { '+body+' }'+text[pos:]
+    text=text.replace('RtspStreaming.DefaultPort','554')
+    text=text.replace('using TvLibrary.Streaming;\n','')
     if '_streamer' in text: raise ValueError('Remaining streaming controller reference')
     path.write_text(text.replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")'),encoding='utf-8-sig')
 if __name__=='__main__': prepare(Path(sys.argv[1]),Path(sys.argv[2]))
