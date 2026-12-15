@@ -35,6 +35,27 @@ def edit(name,*changes):
         if s.count(old)!=1: raise ValueError((name,old))
         s=s.replace(old,new)
     p.write_text(s,encoding='utf-8')
+# The task queue's tokens are already intptr_t; keep all their bits on Win64.
+edit('lib/live555/BasicUsageEnvironment/BasicTaskScheduler0.cpp',
+     ('fDelayQueue.removeEntry((long)prevTask)', 'fDelayQueue.removeEntry(reinterpret_cast<intptr_t>(prevTask))'))
+# RTCP stores unsigned 32-bit SSRC/time values as opaque integer keys, not
+# dereferenceable pointers. Use a pointer-sized round trip in both directions.
+edit('lib/live555/liveMedia/RTCP.cpp',
+     ('fTable->Lookup((char*)(long)ssrc)', 'fTable->Lookup(reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc)))'),
+     ('fTable->Add((char*)(long)ssrc, (void*)(long)curTimeCount)', 'fTable->Add(reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc)), reinterpret_cast<void*>(static_cast<uintptr_t>(curTimeCount)))'),
+     ('fTable->Remove((char*)(long)ssrc)', 'fTable->Remove(reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc)))'),
+     ('unsigned long timeCount;', 'uintptr_t timeCount;'),
+     ('(unsigned long)(iter->next(key))', 'reinterpret_cast<uintptr_t>(iter->next(key))'),
+     ('"reap: checking SSRC 0x%lx: %ld (threshold %d)\n", (unsigned long)key, timeCount, threshold', '"reap: checking SSRC 0x%llx: %llu (threshold %u)\n", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(key)), static_cast<unsigned long long>(timeCount), threshold'),
+     ('(unsigned long)threshold', 'static_cast<uintptr_t>(threshold)'),
+     ('unsigned long ssrc = (unsigned long)key;', 'uintptr_t ssrc = reinterpret_cast<uintptr_t>(key);'))
+# Convert the pinned legacy Windows text to the encoding selected by /utf-8.
+header=out/'src/lib/tsreader/TSHeader.cpp'
+raw=header.read_bytes()
+try:
+    raw.decode('utf-8-sig')
+except UnicodeDecodeError:
+    header.write_text(raw.decode('cp1252'),encoding='utf-8')
 edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine();'),
      ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
     if (!port) return ADDON_STATUS_UNKNOWN;

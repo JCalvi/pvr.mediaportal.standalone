@@ -96,6 +96,33 @@ def main():
     if text.count(old)!=2: raise ValueError('Unexpected streaming log paths')
     text=text.replace(old,r'%s\\MPStandalone\\Log\\StreamingServer.log').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
     streaming.write_bytes(text.encode('latin-1'))
+    # Fix actual x64 diagnostics and arithmetic; retain pinned source headers
+    # and original encodings. Exact anchors guard against upstream drift.
+    def native_edit(rel, *changes):
+        path=filters/rel
+        data=path.read_bytes()
+        for old,new in changes:
+            old,new=old.encode('ascii'),new.encode('ascii')
+            if data.count(old)!=1: raise ValueError('Unexpected native source '+rel+': '+repr(old))
+            data=data.replace(old,new)
+        path.write_bytes(data)
+    native_edit('LiveMedia555/liveMedia/OggFileSink.cpp',
+                ('(u_int64_t)(1 << KFGSHIFT)', '(u_int64_t(1) << KFGSHIFT)'))
+    native_edit('LiveMedia555/liveMedia/H263plusVideoStreamParser.cpp',
+                ('%s: Buffer too small (%u)', '%s: Buffer too small (%td)'))
+    native_edit('TsWriter/source/TsWriter.cpp',
+                ('[%x] [%x] - %s', '[%p] [%x] - %s'),
+                ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
+    native_edit('TsWriter/source/MHWDecoder.cpp',
+                ('got:prog.id:%lu', 'got:prog.id:%llu'))
+    native_edit('TsReader/source/TsReader.cpp',
+                ('FilterGraph %08x pid %08x', 'FilterGraph %p pid %08x'),
+                ('(DWORD_PTR) pUnkGraph,', 'static_cast<void*>(pUnkGraph),'))
+    # _beginthread returns a pointer-sized token, not a DWORD. It owns its
+    # handle; do not use the temporary return token as an owned HANDLE.
+    native_edit('StreamingServer/Source/TSThread.cpp',
+                ('unsigned long m_threadHandle = _beginthread', 'uintptr_t threadToken = _beginthread'),
+                ('if (m_threadHandle == (unsigned long)INVALID_HANDLE_VALUE)', 'if (threadToken == static_cast<uintptr_t>(-1))'))
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
