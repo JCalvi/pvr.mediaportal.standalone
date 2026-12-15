@@ -68,15 +68,17 @@ def main():
     fetch(ms, 'microsoft/Windows-classic-samples', MS_REVISION, [MS_SAMPLE])
     filters = mp/'DirectShowFilters'
     compare_baseclasses(filters/'baseclasses', ms/MS_SAMPLE)
+    # Preserve upstream source bytes (including legacy code-page characters).
+    # Latin-1 is a reversible byte mapping; all patch anchors are ASCII.
     # Native filters must not write to an unrelated MediaPortal installation.
     writer=filters/'TsWriter/source/TsWriter.cpp'
-    text=writer.read_text(encoding='utf-8-sig')
+    text=writer.read_bytes().decode('latin-1')
     old=r'%s\\Team MediaPortal\\MediaPortal TV Server\\log\\TsWriter.%s'
     if text.count(old)!=1: raise ValueError('Unexpected TsWriter log path')
     text=text.replace(old,r'%s\\MPStandalone\\Log\\TsWriter.%s').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
-    writer.write_text(text,encoding='utf-8-sig')
+    writer.write_bytes(text.encode('latin-1'))
     reader=filters/'TsReader/source/TsReader.cpp'
-    text=reader.read_text(encoding='utf-8-sig')
+    text=reader.read_bytes().decode('latin-1')
     start=text.index('void LogPath(TCHAR* dest, TCHAR* name)')
     end=text.index('void LogRotate()',start)
     text=text[:start]+r'''void LogPath(TCHAR* dest, TCHAR* name)
@@ -87,13 +89,13 @@ def main():
 }
 
 '''+text[end:]
-    reader.write_text(text,encoding='utf-8-sig')
+    reader.write_bytes(text.encode('latin-1'))
     streaming=filters/'StreamingServer/Source/main.cpp'
-    text=streaming.read_text(encoding='utf-8-sig')
+    text=streaming.read_bytes().decode('latin-1')
     old=r'%s\\Team MediaPortal\\MediaPortal TV Server\\log\\streaming server.Log'
     if text.count(old)!=2: raise ValueError('Unexpected streaming log paths')
     text=text.replace(old,r'%s\\MPStandalone\\Log\\StreamingServer.log').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
-    streaming.write_text(text,encoding='utf-8-sig')
+    streaming.write_bytes(text.encode('latin-1'))
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
