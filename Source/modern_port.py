@@ -290,6 +290,71 @@ def port_source(path,text,assembly):
       }
 
 '''+text[end:]
+    if assembly=='MPStandalone.Setup' and name.lower()=='player.cs':
+        # Prefer an installed x64 TsReader; otherwise ask DirectShow to render.
+        start=text.index('      TsReader reader = new TsReader();')
+        end=text.index('      _videoWin = _graphBuilder as IVideoWindow;',start)
+        text=text[:start]+'''      int hr;
+      try
+      {
+        _tsReader = (IBaseFilter)new TsReader();
+        DsError.ThrowExceptionForHR(_graphBuilder.AddFilter(_tsReader, "TsReader"));
+        DsError.ThrowExceptionForHR(((IFileSourceFilter)_tsReader).Load(fileName, null));
+        IEnumPins enumPins;
+        DsError.ThrowExceptionForHR(_tsReader.EnumPins(out enumPins));
+        bool rendered = false;
+        try
+        {
+          IPin[] pins = new IPin[1];
+          int fetched;
+          while (enumPins.Next(1, pins, out fetched) == 0 && fetched == 1)
+          {
+            try
+            {
+              PinDirection direction;
+              if (pins[0].QueryDirection(out direction) == 0 && direction == PinDirection.Output)
+                rendered |= _graphBuilder.Render(pins[0]) >= 0;
+            }
+            finally { Release.ComObject(pins[0]); }
+          }
+        }
+        finally { Release.ComObject(enumPins); }
+        if (!rendered) throw new System.InvalidOperationException("No preview output could be rendered.");
+      }
+      catch (System.Exception ex)
+      {
+        Log.Info("Registered TsReader preview unavailable: {0}", ex.Message);
+        Stop();
+        _graphBuilder = (IFilterGraph2)new FilterGraph();
+        _rotEntry = new DsROTEntry(_graphBuilder);
+        hr = _graphBuilder.RenderFile(fileName, null);
+        if (hr < 0) { Stop(); return false; }
+      }
+
+'''+text[end:]
+        text=text.replace('      return true;\n    }\n\n    public void Stop()', '      return hr >= 0;\n    }\n\n    public void Stop()')
+        text=text.replace('      if (_pinAudio != null)', '      _videoWin = null;\n      _mediaCtrl = null;\n      if (_pinAudio != null)')
+        text=text.replace('      _videoWin.SetWindowPosition(_form.ClientRectangle.X','      if (_videoWin == null) return;\n      _videoWin.SetWindowPosition(_form.ClientRectangle.X')
+    if assembly=='MPStandalone.Setup' and name=='FormPreview.cs':
+        old='      _player.Play(_card.TimeShiftFileName, this);'
+        if text.count(old)!=1: raise ValueError('Unexpected preview call')
+        text=text.replace(old,'''      try
+      {
+        if (_player.Play(_card.TimeShiftFileName, this))
+          return base.ShowDialog(owner);
+      }
+      catch (Exception ex)
+      {
+        Log.Info("Preview failed: {0}", ex.Message);
+      }
+      finally
+      {
+        if (_player != null) { _player.Stop(); _player = null; }
+        if (_card != null) { _card.StopTimeShifting(); _card = null; }
+      }
+      MessageBox.Show("Preview unavailable. Install a compatible 64-bit DirectShow TsReader and decoders.");
+      return DialogResult.None;''')
+        text=text.replace('      return DialogResult.None;\n\n      return base.ShowDialog(owner);','      return DialogResult.None;')
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')

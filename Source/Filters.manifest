@@ -5,5 +5,4 @@
     <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
   </trustInfo>
   <file name="TsWriter.ax"><comClass clsid="{FC50BED6-FE38-42D3-B831-771690091A6E}" threadingModel="Both"/></file>
-  <file name="TsReader.ax"><comClass clsid="{B9559486-E1BB-45D3-A2A2-9A7AFE49B23F}" threadingModel="Both"/></file>
 </assembly>
