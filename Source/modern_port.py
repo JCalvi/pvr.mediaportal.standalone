@@ -73,6 +73,27 @@ def port_source(path,text,assembly):
             pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
             text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]\n\1\2',text)
             if count!=1: raise ValueError('Unexpected runtime form property '+name+'.'+prop)
+    if assembly=='MPStandalone.Setup':
+        # Runtime dialog inputs and database-backed selections must not be
+        # emitted by the designer. InfoText is a normal display property.
+        properties={
+            'FormChooseTuningDetailType.cs':('IsTv',),
+            'FormEditChannel.cs':('Channel','IsTv'),
+            'FormEditCard.cs':('Card','CardType'),
+            'FormEditIpAdress.cs':('PortNo','HostName'),
+            'FormPreview.cs':('Channel',),
+            'GroupNameForm.cs':('GroupName','IsRadio'),
+            'GroupSelectionForm.cs':('Selection',),
+            'InfoPage.cs':('InfoText',),
+            'TvRecording.cs':('CurrentImportPath',),
+            'ChannelsInGroupControl.cs':('Group',),
+            'ChannelsInRadioGroupControl.cs':('Group',),
+        }
+        for prop in properties.get(name,()):
+            visibility='Visible' if name=='InfoPage.cs' else 'Hidden'
+            pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
+            text,count=re.subn(pattern,lambda m: m[1]+'[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.'+visibility+')]\n'+m[1]+m[2],text)
+            if count!=1: raise ValueError('Unexpected setup form property '+name+'.'+prop)
     if assembly=='SetupControls':
         # Explicitly specify designer serialization for the known legacy
         # custom-control properties flagged by the modern WinForms analyzer.
