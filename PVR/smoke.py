@@ -9,7 +9,7 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.7'
+assert version=='1.0.8'
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'MPStandalone.exe'
 bundle=folder/'MPStandalone.Bundle.exe'
@@ -114,24 +114,18 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.8')
+    (upgrade/'runtime.version').write_text('1.0.9')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
+    for suffix in ('.dll','.deps.json','.runtimeconfig.json'):
+        shutil.copy2(folder/('MPStandalone.Bundle'+suffix),upgrade/('MPStandalone.Bundle'+suffix))
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.8').exists()
+    assert previous.exists() and (runtime/'1.0.9').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
-    ps=Path(os.environ['WINDIR'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    probe="""$ErrorActionPreference='Stop'
-if (![Environment]::Is64BitProcess) { throw 'Expected x64 PowerShell' }
-$a=[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'MPStandalone.Bundle.exe'))
-$m=$a.GetType('Bundle').GetMethod('SetupDirectory', [System.Reflection.BindingFlags]'NonPublic,Static')
-$d=$m.Invoke($null,$null)
-if ($d -ne $env:EXPECTED_ENGINE) { throw ('Wrong SetupTv directory '+$d) }
-Write-Host 'SetupTv matched the active runtime across upgrade'
-"""
+    # Use a real .NET 10 test process; Windows PowerShell 5.1 cannot load these assemblies.
+    probe=Path(__file__).resolve().parents[1]/'Engine/ModernProbe.exe'
     for cwd in (folder,upgrade):
-        subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',probe],cwd=cwd,
-                       env=dict(os.environ,EXPECTED_ENGINE=str(engine)),check=True,timeout=20)
+        subprocess.run([probe,'setup-directory',cwd/'MPStandalone.Bundle.dll',str(engine)],check=True,timeout=20)
     # Check the sockets owned by the engine, including any extra TCP listeners.
     check="""$ErrorActionPreference='Stop'
 $p=Get-Process -Name MPStandalone | Where-Object { $_.Path -eq $env:EXPECTED_HOST }
@@ -151,20 +145,8 @@ if (9596 -notin $listeners.LocalPort -or 31456 -in $listeners.LocalPort) { throw
 """
     subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',check],
                    env=dict(os.environ,EXPECTED_HOST=str(host)),check=True,timeout=45)
-    # Exercise the actual engine from another process using the named pipe.
-    pipe_check="""$ErrorActionPreference='Stop'
-[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'TvLibrary.Interfaces.dll')) | Out-Null
-[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'TvControl.dll')) | Out-Null
-if (![TvControl.RemoteControl]::IsConnected) { throw 'Named pipe unavailable' }
-$c=[TvControl.RemoteControl]::Instance
-if ($c.Cards -lt 0) { throw 'Invalid card count' }
-$db='';$provider=''
-$c.GetDatabaseConnectionString([ref]$db,[ref]$provider)
-if ($provider -ne 'SQLite' -or !$db.Contains('MP2TVE_3.s3db')) { throw 'Invalid controller database' }
-Write-Host 'Real named pipe controller responded with card count and SQLite connection information'
-"""
-    subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',pipe_check],
-                   cwd=engine,check=True,timeout=45)
+    # Exercise actual IPC from another .NET 10 process.
+    subprocess.run([probe,'controller'],check=True,timeout=45)
     with socket.create_connection(('127.0.0.1',9596),timeout=10) as sock:
         with sock.makefile('rb') as lines:
             for command in ['PVRclientXBMC:0-1','GetBackendName:','GetChannelCount:']:
@@ -193,7 +175,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
         ui.wait(timeout=10)
     subprocess.run([host,'--stop'],timeout=40,check=True)
     start()
-    assert previous.exists() and not (runtime/'1.0.8').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.9').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'

@@ -17,3 +17,7 @@ The Windows integration smoke test requires a disposable GitHub-hosted runner an
 ## Public input recovery
 
 `python Source/recover_inputs.py D:\\BuildInputs\\MP2-Server D:\\BuildInputs\\ExtractWork` attempts to recover the identical inputs from the official MP2.5 .NET Framework release, using WiX bundle extraction and lessmsi without installing the product. Every selected file must match the pinned SHA-256 before use. The [public input recovery workflow](https://github.com/JCalvi/pvr.mediaportal.standalone/actions/runs/49240876657) verified every required input from the official MP2.5 release. Both the complete release archive and selected input files are now SHA-256 pinned. This establishes provenance and reproducible inputs, not redistribution clearance. Use a disposable build machine.
+
+## Modern build preview
+
+This branch pins .NET SDK 10.0.405 in global.json. Generated SDK projects target net10.0-windows, win-x64, framework-dependent apphosts. The old Visual Studio toolchain still builds native filters and the Kodi C++ client. The modern SDK compiles editable form resources. `modern-audit/` records restored package locks; `modern-files.json` records the explicit package manifest. The two managed NuGet package members have changed to netstandard2.0; their new exact hashes and additional package notices must be reviewed before publication. No unsafe BinaryFormatter compatibility package is permitted.

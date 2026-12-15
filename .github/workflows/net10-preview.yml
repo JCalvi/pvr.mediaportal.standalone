@@ -1,0 +1,67 @@
+name: Validate modern .NET 10 preview
+on:
+  push:
+    branches: [net10-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: standalone-net10-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kodi: ['21', '22']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.405'
+      - name: Verify modern desktop runtime
+        shell: pwsh
+        run: |
+          dotnet --info
+          dotnet --list-runtimes
+          if (!(dotnet --list-runtimes | Select-String 'Microsoft.WindowsDesktop.App 10\.0\.')) { throw 'Missing .NET 10 Windows Desktop runtime' }
+      - name: Recover exact non-binary inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2-inputs" "$env:RUNNER_TEMP\mp2-extract"
+      - name: Compile and smoke-test the candidate package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install dnfile==0.18.0 dncil==1.0.2
+          python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
+          python PVR/smoke.py native
+          $name = "pvr.mediaportal.standalone-1.0.8-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: net10-preview-kodi${{ matrix.kodi }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: net10-dependency-audit-kodi${{ matrix.kodi }}
+          path: |
+            modern-audit/
+            modern-files.json
+            dependency-notices/dependency-manifest.json
+          if-no-files-found: warn
+          retention-days: 30

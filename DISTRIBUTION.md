@@ -29,3 +29,7 @@ Both x64 Kodi targets passed native architecture verification, SQLite, DirectSho
 1.0.6 removes Castle and the analogue/IPTV native filters, retaining log4net and the SQLite packages with unchanged signed package and DLL hashes. Both candidate builds passed automated validation; physical tuner regression testing remains pending.
 
 1.0.7 changes the local control transport only, using the existing .NET Framework 4.8 named pipe and data-contract facilities. No new third-party dependencies. Both Windows candidate builds passed automated validation. Physical tuner regression testing remains pending.
+
+## .NET 10 preview audit (not for public release)
+
+Additional Microsoft SDK package references are version-pinned and restored from NuGet with signature verification required. Candidate package locks and changed managed member hashes are recorded by CI. Review exact identities, licensing and notices before any public distribution. The installed preview is framework-dependent, not a bundled copy of the .NET runtime.

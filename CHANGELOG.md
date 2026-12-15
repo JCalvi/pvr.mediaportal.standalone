@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8 — .NET 10 port (experimental branch)
+
+- Target .NET 10 Windows Desktop with native x64 apphosts and a framework-dependent deployment.
+- Rebuild managed libraries through generated SDK projects; compile editable WinForms resources with the modern SDK.
+- Remove the unused SCM/service installation shell and ASP.NET-only Gentle features; use cooperative heartbeat cancellation and named-pipe deadlines.
+- Use signed .NET Standard SQLite and log4net package members and collect modern package dependency locks.
+- Preserve native DirectShow filters, named-pipe protocol, settings, schema and rollback behavior. No public release until compilation, runtime, UI and tuner regression tests pass.
+
 ## 1.0.7 — Local controller IPC
 
 - Replace .NET Remoting TCP channels and callback listeners with a versioned, current-user/session named pipe.

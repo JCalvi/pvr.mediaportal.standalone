@@ -81,3 +81,7 @@ The TV engine supports scheduled recordings and timeshifting. It does not genera
 Only owners of supported KNC tuners who use vendor-specific CI or satellite controls need the helper. Close Kodi and Configuration and wait for recordings to finish and MPStandalone.exe to exit. Place your own trusted, compatible 64-bit vendor file at `%LOCALAPPDATA%\MPStandalone\Drivers\x64\KNCBDACTRL.dll`. Create the folders if necessary. Start Kodi again.
 
 The engine skips KNC detection when the helper is absent. If it cannot load the file or find a required function, it skips the vendor controls. To revert, close the engine and remove the optional file. Leave the versioned Runtime folders alone.
+
+## .NET 10 preview prerequisite
+
+The framework-dependent preview requires the current Microsoft .NET 10 Desktop Runtime for Windows x64. The native filters, named pipe, database and settings retain their current formats. Do not install this preview on a working profile without a backup. Legacy resource conversion, vendor-specific tuner shutdown and hardware testing must be verified before public release.
