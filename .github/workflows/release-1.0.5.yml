@@ -1,13 +1,13 @@
-name: Publish standalone 1.0.4
+name: Publish standalone 1.0.5
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-1.0.4.yml']
+    paths: ['.github/workflows/release-1.0.5.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: standalone-release-1.0.4
+  group: standalone-release-1.0.5
   cancel-in-progress: false
 jobs:
   build:
@@ -38,11 +38,11 @@ jobs:
           python -m pip install dnfile==0.18.0 dncil==1.0.2
           python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
           python PVR/smoke.py native
-          $name = "pvr.mediaportal.standalone-1.0.4-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          $name = "pvr.mediaportal.standalone-1.0.5-Kodi${{ matrix.kodi }}-windows-x64.zip"
           if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
       - uses: actions/upload-artifact@v6
         with:
-          name: standalone-1.0.4-kodi${{ matrix.kodi }}
+          name: standalone-1.0.5-kodi${{ matrix.kodi }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          pattern: standalone-1.0.4-kodi*
+          pattern: standalone-1.0.5-kodi*
           path: publish
           merge-multiple: true
       - name: Verify assets and archive local corresponding source
@@ -68,14 +68,14 @@ jobs:
           sha256sum -c *.zip.sha256
           test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 2
           cd ..
-          git archive --format=zip --prefix=pvr.mediaportal.standalone-1.0.4-source/ --output=publish/pvr.mediaportal.standalone-1.0.4-source.zip HEAD
+          git archive --format=zip --prefix=pvr.mediaportal.standalone-1.0.5-source/ --output=publish/pvr.mediaportal.standalone-1.0.5-source.zip HEAD
           cp SOURCE.md publish/SOURCE.md
           cd publish
-          sha256sum pvr.mediaportal.standalone-1.0.4-source.zip > pvr.mediaportal.standalone-1.0.4-source.zip.sha256
+          sha256sum pvr.mediaportal.standalone-1.0.5-source.zip > pvr.mediaportal.standalone-1.0.5-source.zip.sha256
       - name: Publish the verified Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create v1.0.4 publish/* --target "$GITHUB_SHA" --title "MediaPortal PVR Standalone Client 1.0.4" --notes "Native x64 TV engine, configuration, launcher and filters for Kodi 21 and 22. No 32-bit edition. Signed x64 SQLite binary hash locked; schema and existing settings unchanged. Recognised obsolete x86 caches are removed only after the installed engine reports ready. Both preview builds passed CI and the owner confirmed Kodi 21 hardware operation. Includes corresponding source and notices." --latest
+          gh release create v1.0.5 publish/* --target "$GITHUB_SHA" --title "MediaPortal PVR Standalone Client 1.0.5" --notes "Compact native x64 runtime for Kodi 21 and 22. Initialization resources remain in the verified installed package, missing tuning files are restored without overwriting custom files, and existing database/settings are preserved. Includes corresponding source and notices. Both builds require automated regression tests before publication." --latest

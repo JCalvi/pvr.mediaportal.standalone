@@ -9,7 +9,7 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.4'
+assert version=='1.0.5'
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'KodiTV.exe'
 bundle=folder/'KodiTV.Bundle.exe'
@@ -19,7 +19,36 @@ def start():
     print('Engine start',rc,round(time.monotonic()-now,2),'s',flush=True)
     if rc!=65536+9596: raise RuntimeError('No READY signal or incorrect port')
 try:
+    import io, zipfile
+    subprocess.run([bundle,'--stage'],check=True,timeout=45)
+    assert (engine.parent/'.package-path').read_text()==str(folder/'runtime.dat')
+    assert not (engine/'Tuning.zip').exists() and not (engine/'Empty.tve3').exists()
+    assert not (engine.parent/'Settings.config').exists()
+    assert not (root/'MP2TVE_3.s3db').exists()
     subprocess.run([host,'--check'],timeout=45,check=True)
+    with zipfile.ZipFile(folder/'runtime.dat') as payload:
+        with zipfile.ZipFile(io.BytesIO(payload.read('Engine/Tuning.zip'))) as tuning:
+            names=tuning.namelist()
+            assert all((root/name).read_bytes()==tuning.read(name) for name in names)
+            test_name=next(n for n in names if n.startswith('TuningParameters/dvbt/'))
+            missing=root/test_name
+            original=tuning.read(test_name)
+            custom_name=next(n for n in names if n.startswith('TuningParameters/') and n!=test_name)
+    assert (root/'MP2TVE_3.s3db').is_file()
+    missing.unlink()
+    (root/'xmltv/xmltv.dtd').unlink()
+    custom_tuning=root/custom_name
+    custom_bytes=custom_tuning.read_bytes()+b'\n'
+    custom_tuning.write_bytes(custom_bytes)
+    (root/'.tuning-v1').write_text('1')
+    subprocess.run([host,'--check'],timeout=45,check=True)
+    assert missing.read_bytes()==original and (root/'xmltv/xmltv.dtd').is_file()
+    assert custom_tuning.read_bytes()==custom_bytes
+    assert not (root/'.tuning-v1').exists()
+    # The installed package is the only source for defaults; it is never
+    # expanded into a second runtime copy even after initialization.
+    assert not (engine/'Tuning.zip').exists() and not (engine/'Empty.tve3').exists()
+    print('Verified fresh initialization, missing-file recovery and custom tuning preservation')
     # Simulate two pre-1.0.3 caches, one unknown folder, and legacy dumps.
     import shutil, zipfile
     previous=runtime/('A'*64)
@@ -67,11 +96,11 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.5')
+    (upgrade/'runtime.version').write_text('1.0.6')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.5').exists()
+    assert previous.exists() and (runtime/'1.0.6').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
     ps=Path(os.environ['WINDIR'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
     probe="""$ErrorActionPreference='Stop'
@@ -132,7 +161,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
         ui.wait(timeout=10)
     subprocess.run([host,'--stop'],timeout=40,check=True)
     start()
-    assert previous.exists() and not (runtime/'1.0.5').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.6').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'

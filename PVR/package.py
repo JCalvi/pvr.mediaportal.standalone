@@ -52,9 +52,19 @@ version=manifest.getroot().get('version')
 subprocess.run([addon/'KodiTV.Bundle.exe','--stage'],check=True,timeout=45)
 dest=Path.home()/'AppData/Local/MPStandalone/Runtime'/version
 assert (dest/'.payload-sha256').read_text().strip()==hashlib.sha256((addon/'runtime.dat').read_bytes()).hexdigest().upper()
+initialization={'Empty.tve3','Tuning.zip'}
+assert not (dest/'Settings.config').exists()
+assert (dest/'.package-path').read_text()==str(addon/'runtime.dat')
 for name in files:
-    assert (dest/'Engine'/name).read_bytes()==(engine/name).read_bytes(),name
-print('Verified native DLL, API',api,'and staged',len(files),'engine files')
+    if name in initialization:
+        assert not (dest/'Engine'/name).exists(),name
+    else:
+        assert (dest/'Engine'/name).read_bytes()==(engine/name).read_bytes(),name
+with zipfile.ZipFile(addon/'runtime.dat') as payload:
+    assert payload.read('Settings.config')==(root/'Settings.config').read_bytes()
+    for name in initialization:
+        assert payload.read('Engine/'+name)==(engine/name).read_bytes(),name
+print('Verified native DLL, API',api,'and staged',len(files)-len(initialization),'engine files; defaults remain in package')
 out=root/'dist'
 out.mkdir(exist_ok=True)
 target=out/('pvr.mediaportal.standalone-'+manifest.getroot().get('version')+'-Kodi'+sys.argv[2]+'-windows-x64.zip')

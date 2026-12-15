@@ -4,7 +4,9 @@ using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Xml;
 using TvService;
@@ -41,11 +43,65 @@ namespace KodiTV
                             throw new InvalidOperationException("Close or stop " + name + " first.");
         }
 
-        static void LoadSettings()
+        // Only the installed, matching package supplies immutable defaults.
+        // The engine can keep serving TV after Kodi or the package exits.
+        static ZipArchive OpenPackage()
+        {
+            string dir=Path.GetFullPath(Path.Combine(Engine,".."));
+            string path=File.ReadAllText(Path.Combine(dir,".package-path"));
+            string expected=File.ReadAllText(Path.Combine(dir,".payload-sha256")).Trim();
+            var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            try
+            {
+                using (var hash=SHA256.Create())
+                    if (!String.Equals(BitConverter.ToString(hash.ComputeHash(input)).Replace("-",""),expected,StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Installed TV package changed. Start the engine through Kodi or Configure.cmd.");
+                input.Position=0;
+                return new ZipArchive(input,ZipArchiveMode.Read);
+            }
+            catch { input.Dispose(); throw; }
+        }
+
+        static ZipArchiveEntry Resource(ZipArchive package,string name)
+        {
+            var entry=package.GetEntry(name);
+            if (entry==null) throw new IOException("Missing initialization resource: "+name);
+            return entry;
+        }
+
+        static void CopyResource(ZipArchiveEntry entry,string target)
+        {
+            using (var source=entry.Open())
+            using (var output=File.Open(target,FileMode.CreateNew,FileAccess.Write))
+                source.CopyTo(output);
+        }
+
+        static void InstallMissing(ZipArchiveEntry entry,string target)
+        {
+            if (File.Exists(target)) return;
+            // Never write through an existing junction or symbolic link.
+            string dir=Path.GetDirectoryName(target);
+            for (string parent=dir; parent!=null; parent=Path.GetDirectoryName(parent))
+            {
+                if (Directory.Exists(parent) && (File.GetAttributes(parent)&FileAttributes.ReparsePoint)!=0)
+                    throw new IOException("Cannot restore resource through a linked directory: "+parent);
+                if (String.Equals(parent,Paths.Root,StringComparison.OrdinalIgnoreCase)) break;
+            }
+            Directory.CreateDirectory(dir);
+            string tmp=target+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try
+            {
+                CopyResource(entry,tmp);
+                try { File.Move(tmp,target); }
+                catch (IOException) { if (!File.Exists(target)) throw; }
+            }
+            finally { if (File.Exists(tmp)) File.Delete(tmp); }
+        }
+
+        static void LoadSettings(ZipArchive package)
         {
             string settings = Path.Combine(Paths.Root, "Settings.config");
-            if (!File.Exists(settings))
-                File.Copy(Path.Combine(Engine, "..", "Settings.config"), settings);
+            InstallMissing(Resource(package,"Settings.config"),settings);
             var xml = new XmlDocument { XmlResolver = null };
             xml.Load(settings);
             foreach (string key in new[] { "TimeshiftDirectory", "VerboseLogging" })
@@ -80,36 +136,36 @@ namespace KodiTV
             catch (Exception ex) { FileLog.Write("Host","Graph cleanup deferred.",ex); }
         }
 
-        static void InstallTuningData()
+        static void InstallTuningData(ZipArchive package)
         {
-            // Expand only the guide definition and tuning files. Never replace local edits.
-            string marker = Path.Combine(Paths.Root, ".tuning-v1");
-            if (File.Exists(marker) && Directory.Exists(Path.Combine(Paths.Root, @"TuningParameters\dvbt"))
-                && File.Exists(Path.Combine(Paths.Root, @"xmltv\xmltv.dtd"))) return;
-            using (var input = File.OpenRead(Path.Combine(Engine, "Tuning.zip")))
-            using (var zip = new ZipArchive(input, ZipArchiveMode.Read))
+            // Check every bundled resource, not just the existence of a folder.
+            // Only absent files are restored. Existing custom tuning data stays.
+            using (var input=Resource(package,"Engine/Tuning.zip").Open())
+            using (var zip=new ZipArchive(input,ZipArchiveMode.Read))
             {
                 foreach (var entry in zip.Entries)
                 {
-                    string name = entry.FullName.Replace('/', '\\');
-                    if (!name.StartsWith(@"TuningParameters\", StringComparison.OrdinalIgnoreCase)
-                        && !name.Equals(@"xmltv\xmltv.dtd", StringComparison.OrdinalIgnoreCase)) continue;
-                    string target = Path.GetFullPath(Path.Combine(Paths.Root, name));
-                    if (!target.StartsWith(Paths.Root + "\\", StringComparison.OrdinalIgnoreCase) || name.Contains(":"))
+                    string name=entry.FullName.Replace('/','\\');
+                    if (!name.StartsWith(@"TuningParameters\",StringComparison.OrdinalIgnoreCase) &&
+                        !name.Equals(@"xmltv\xmltv.dtd",StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Unexpected tuning resource.");
+                    if (name.Contains(":") || name.Split('\\').Contains("..") || name.EndsWith("\\"))
+                        throw new IOException("Invalid tuning resource path.");
+                    string target=Path.GetFullPath(Path.Combine(Paths.Root,name));
+                    if (!target.StartsWith(Paths.Root+"\\",StringComparison.OrdinalIgnoreCase))
                         throw new IOException("Invalid tuning file path.");
-                    if (File.Exists(target) || name.EndsWith("\\")) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    using (var source = entry.Open())
-                    using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
-                        source.CopyTo(output);
+                    InstallMissing(entry,target);
                 }
             }
-            File.WriteAllText(marker, "1");
+            // Obsolete extraction marker; remove only the exact generated file.
+            string marker=Path.Combine(Paths.Root,".tuning-v1");
+            if (File.Exists(marker) && (File.GetAttributes(marker)&FileAttributes.ReparsePoint)==0 &&
+                File.ReadAllText(marker)=="1") File.Delete(marker);
         }
 
-        static void Prepare()
+        static void Prepare(ZipArchive package)
         {
-            InstallTuningData();
+            InstallTuningData(package);
             bool first = !File.Exists(Database);
             string pending = Database + ".initializing";
             bool imported = File.Exists(pending);
@@ -118,11 +174,11 @@ namespace KodiTV
                 string source = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
                     @"Team MediaPortal\MP2-Server\Database\MP2TVE_3.s3db");
                 imported = File.Exists(source);
-                if (!imported) source = Path.Combine(Engine, "Empty.tve3");
                 string temporary = Database + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    using (var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.None))
+                    if (!imported) CopyResource(Resource(package,"Engine/Empty.tve3"),temporary);
+                    else using (var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.None))
                     {
                         foreach (string suffix in new[] { "-wal", "-journal" })
                             if (File.Exists(source + suffix) && new FileInfo(source + suffix).Length > 0)
@@ -268,7 +324,7 @@ namespace KodiTV
             // Avoid creating a second PVR user. Disconnecting a PVR client
             // runs StopTimeshift under the shared plugin command mutex.
             TvControl.RemoteControl.HostName = "127.0.0.1";
-            Report("MediaPortal PVR Standalone 1.0.4 x64. TV control host: " + TvControl.RemoteControl.HostName);
+            Report("MediaPortal PVR Standalone 1.0.5 x64. TV control host: " + TvControl.RemoteControl.HostName);
             bool listening = false;
             for (int i = 0; i < 50 && worker.IsAlive; i++)
             {
@@ -360,9 +416,12 @@ namespace KodiTV
                 {
                     EnsureIdle();
                     Directory.CreateDirectory(Paths.Root);
-                    LoadSettings();
-                    AppDomain.CurrentDomain.SetData("KodiTV.VerboseLogging",Verbose);
-                    Prepare();
+                    using (var package=OpenPackage())
+                    {
+                        LoadSettings(package);
+                        AppDomain.CurrentDomain.SetData("KodiTV.VerboseLogging",Verbose);
+                        Prepare(package);
+                    }
                     Start(args.Length == 1 && args[0] == "--check");
                     exitCode = 0;
                     return 0;

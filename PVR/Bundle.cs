@@ -24,11 +24,11 @@ static class Bundle
     static bool Complete(string dir)
     {
         return Directory.Exists(dir) && !IsLink(dir) &&
-            File.Exists(Path.Combine(dir,"Settings.config")) &&
             Directory.Exists(Path.Combine(dir,"Engine")) && !IsLink(Path.Combine(dir,"Engine")) &&
             File.Exists(Path.Combine(dir,"Engine","KodiTV.exe")) &&
             File.Exists(Path.Combine(dir,"Engine","SetupTv.exe")) &&
-            File.Exists(Path.Combine(dir,"Engine","Empty.tve3"));
+            ((File.Exists(Path.Combine(dir,".package-path")) && File.Exists(Path.Combine(dir,".payload-sha256"))) ||
+             (File.Exists(Path.Combine(dir,"Settings.config")) && File.Exists(Path.Combine(dir,"Engine","Empty.tve3"))));
     }
     static bool SafeTree(string dir)
     {
@@ -44,6 +44,49 @@ static class Bundle
     {
         string marker=Path.Combine(dir,".payload-sha256");
         return Complete(dir) && File.Exists(marker) && !IsLink(marker) && Same(File.ReadAllText(marker).Trim(),hash);
+    }
+    static bool InitializationEntry(string name)
+    {
+        return name=="Settings.config" || name=="Engine/Empty.tve3" || name=="Engine/Tuning.zip";
+    }
+    static void WritePackagePath(string dir,string path)
+    {
+        string marker=Path.Combine(dir,".package-path");
+        if (File.Exists(marker))
+        {
+            if (IsLink(marker)) throw new IOException("Invalid package path marker.");
+            if (Same(File.ReadAllText(marker),path)) return;
+        }
+        string tmp=Path.Combine(dir,".package-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllText(tmp,path);
+            if (File.Exists(marker)) File.Replace(tmp,marker,null); else File.Move(tmp,marker);
+        }
+        finally { if (File.Exists(tmp)) File.Delete(tmp); }
+    }
+    static void ExtractEngine(string zip,string dest)
+    {
+        using (var archive=ZipFile.OpenRead(zip))
+        {
+            foreach (string name in new[]{"Settings.config","Engine/Empty.tve3","Engine/Tuning.zip"})
+                if (archive.GetEntry(name)==null) throw new IOException("Missing initialization resource: "+name);
+            foreach (var entry in archive.Entries)
+            {
+                string name=entry.FullName;
+                if (InitializationEntry(name)) continue;
+                if (!name.StartsWith("Engine/",StringComparison.Ordinal) ||
+                    name.Contains("\\") || name.Contains(":") ||
+                    name.Split('/').Any(part=>part==".." || part=="."))
+                    throw new IOException("Invalid runtime entry: "+name);
+                string target=Path.GetFullPath(Path.Combine(dest,name.Replace('/','\\')));
+                if (!target.StartsWith(dest+"\\",StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Invalid runtime path.");
+                if (name.EndsWith("/")) { Directory.CreateDirectory(target); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                entry.ExtractToFile(target,false);
+            }
+        }
     }
     static string Stage()
     {
@@ -67,15 +110,17 @@ static class Bundle
             Directory.CreateDirectory(tmp);
             try
             {
-                ZipFile.ExtractToDirectory(zip,tmp);
-                if (!Complete(tmp)) throw new IOException("Incomplete runtime package.");
+                ExtractEngine(zip,tmp);
                 File.WriteAllText(Path.Combine(tmp,".payload-sha256"),hash);
+                WritePackagePath(tmp,zip);
+                if (!Complete(tmp)) throw new IOException("Incomplete runtime package.");
                 try { Directory.Move(tmp,dest); }
                 catch (IOException) { if (!Matches(dest,hash)) throw; }
             }
             finally { if (Directory.Exists(tmp)) Directory.Delete(tmp,true); }
         }
         if (!Matches(dest,hash)) throw new IOException("Runtime payload identity mismatch.");
+        WritePackagePath(dest,zip);
         return Path.Combine(dest,"Engine");
     }
 

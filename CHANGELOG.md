@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 — Compact runtime
+
+- Keep the tuning archive, empty database seed and default settings in the installed package only; do not extract a duplicate into the runtime cache.
+- Restore missing tuning resources individually, preserve custom files, and retire the extraction marker.
+- Verify the exact installed package hash when initializing the profile; preserve the existing database and MediaPortal import behavior.
+- Test clean initialization, resource recovery, custom tuning preservation and runtime cache housekeeping.
+
 ## 1.0.4 — Native x64 engine
 
 - Compile the host, setup, bundle, rebuilt managed libraries, and all native DirectShow filters for x64.

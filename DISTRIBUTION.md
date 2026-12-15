@@ -2,7 +2,7 @@
 
 This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-## 1.0.4 x64 release
+## 1.0.5 x64 release
 
 All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
@@ -25,3 +25,5 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for the component audit and verification hi
 ## Validation
 
 Both x64 Kodi targets passed native architecture verification, SQLite, DirectShow activation, loopback backend, configuration and housekeeping tests in preview run 49447207877. The owner confirmed the Kodi 21 x64 preview works on physical hardware. The release repeats both builds and regression tests, including removal of recognised obsolete x86 caches after successful x64 startup. The exact x64 SQLite DLL hash, observed in both preview builds, is locked along with its signed package and the four unchanged managed dependencies. No schema changes or x86-only binaries are shipped. Exact upstream SQLite build reproducibility is not claimed. Optional vendor-specific hardware and the Kodi 22 target have not been physically tested in this release.
+
+1.0.5 changes resource staging only; the locked dependencies and original source inputs remain unchanged. The release repeats both Windows builds and adds profile initialization and missing-resource recovery checks.
