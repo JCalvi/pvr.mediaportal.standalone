@@ -65,6 +65,14 @@ def port_source(path,text,assembly):
 
 ''')
         text=text.replace('using System.Management;','')
+    if assembly=='TVServerKodi':
+        # These form properties carry runtime state, not designer content.
+        properties={'CreateShareForm.cs':'LocalPath','SetupForm.cs':'Plugin'}
+        prop=properties.get(name)
+        if prop:
+            pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
+            text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]\n\1\2',text)
+            if count!=1: raise ValueError('Unexpected runtime form property '+name+'.'+prop)
     if assembly=='SetupControls':
         # Explicitly specify designer serialization for the known legacy
         # custom-control properties flagged by the modern WinForms analyzer.
