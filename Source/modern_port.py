@@ -353,7 +353,7 @@ def port_source(path,text,assembly):
         marker='    /// <summary>\n    /// Forces the import of the tvguide.'
         end=text.index(marker,text.index('    public void RetrieveRemoteFile('))
         close=text.rindex('    }',0,end)
-        text=text[:close]+'''      SetStandbyAllowed(false);
+        text=text[:close]+'''      // Standalone host owns power management; legacy plugin hook is removed.
       _remoteFileDownloadInProgress = true;
       _remoteFileDonwloadInProgressAt = DateTime.Now;
       _ = System.Threading.Tasks.Task.Run(() => DownloadGuideAsync(URL));
