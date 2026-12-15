@@ -2,7 +2,7 @@ name: Validate standalone 1.0.6
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-1.0.6.yml']
+    paths: ['.github/workflows/candidate-1.0.6.yml', 'Source/**', 'PVR/**', 'Installer/**', 'templates/**', 'runtime.sha256', 'dependencies.lock.json', 'build.py']
   workflow_dispatch:
 permissions:
   contents: read
