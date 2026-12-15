@@ -197,6 +197,8 @@ def prepare(repo, out):
         pos=text.index(signature)
         text=remove_block(text,signature)
         text=text[:pos]+signature+' { '+body+' }'+text[pos:]
+    # The legacy interface DTO lives in TvLibrary.Interfaces, not the removed server.
+    text=text.replace('List<RtspClient>', 'List<TvLibrary.Streaming.RtspClient>')
     text=text.replace('RtspStreaming.DefaultPort','554')
     text=text.replace('using TvLibrary.Streaming;\n','')
     if '_streamer' in text: raise ValueError('Remaining streaming controller reference')
