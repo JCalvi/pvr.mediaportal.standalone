@@ -46,7 +46,7 @@ edit('lib/live555/liveMedia/RTCP.cpp',
      ('fTable->Remove((char*)(long)ssrc)', 'fTable->Remove(reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc)))'),
      ('unsigned long timeCount;', 'uintptr_t timeCount;'),
      ('(unsigned long)(iter->next(key))', 'reinterpret_cast<uintptr_t>(iter->next(key))'),
-     ('"reap: checking SSRC 0x%lx: %ld (threshold %d)\n", (unsigned long)key, timeCount, threshold', '"reap: checking SSRC 0x%llx: %llu (threshold %u)\n", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(key)), static_cast<unsigned long long>(timeCount), threshold'),
+     ('"reap: checking SSRC 0x%lx: %ld (threshold %d)\\n", (unsigned long)key, timeCount, threshold', '"reap: checking SSRC 0x%llx: %llu (threshold %u)\\n", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(key)), static_cast<unsigned long long>(timeCount), threshold'),
      ('(unsigned long)threshold', 'static_cast<uintptr_t>(threshold)'),
      ('unsigned long ssrc = (unsigned long)key;', 'uintptr_t ssrc = reinterpret_cast<uintptr_t>(key);'))
 # Convert the pinned legacy Windows text to the encoding selected by /utf-8.
