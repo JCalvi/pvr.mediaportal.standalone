@@ -204,6 +204,25 @@ def port_source(path,text,assembly):
             pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
             text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]\n\1\2',text)
             if count!=1: raise ValueError('Unexpected WinForms property '+name+'.'+prop)
+    # Use modern form lifecycle events while retaining the existing virtual
+    # SettingsForm_Closed callback and preview cleanup order.
+    if assembly=='SetupControls' and name=='SettingsForm.Designer.cs':
+        old='this.Closed += new System.EventHandler(this.SettingsForm_Closed);'
+        if text.count(old)!=1: raise ValueError('Unexpected settings close event')
+        text=text.replace(old,'this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.SettingsForm_Closed);')
+    if assembly=='MPStandalone.Setup' and name=='FormPreview.cs':
+        old='protected override void OnClosing(CancelEventArgs e)'
+        if text.count(old)!=1 or text.count('base.OnClosing(e);')!=1:
+            raise ValueError('Unexpected preview close override')
+        text=text.replace(old,'protected override void OnFormClosing(FormClosingEventArgs e)')
+        text=text.replace('base.OnClosing(e);','base.OnFormClosing(e);')
+    if assembly=='Gentle.Common' and name=='FileHandler.cs':
+        # Location is already a filesystem path, not a URI. For an assembly
+        # without a physical location use the application base directory.
+        old='string uriString = Assembly.GetExecutingAssembly().EscapedCodeBase;'
+        if text.count(old)!=1: raise ValueError('Unexpected assembly location')
+        text=between(text,old,'return path;',
+                     'string location = Assembly.GetExecutingAssembly().Location;\n\t\t\tstring path = string.IsNullOrEmpty(location) ? AppContext.BaseDirectory : Path.GetDirectoryName(location);\n\t\t\t')
     if assembly=='Gentle.Common' and name=='SystemSettings.cs':
         text=text.replace('using System.Web;','')
         text=between(text,'\t\tprivate static string GetMachineName()','\t\tprivate static string GetSystemPath()',
