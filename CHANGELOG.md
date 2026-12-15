@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.0.2 — Dependency refresh (candidate)
+## 1.0.2 — Dependency refresh
 
 - Update Castle Core to 5.2.1 and log4net to 3.6.0; retain current Castle Windsor 6.0.0.
 - Migrate System.Data.SQLite to 2.0.5 with x86 SourceGear.sqlite3 3.55.0; remove SQLite.Interop.dll.
-- Acquire signed, version-pinned NuGet packages directly, verify staged bytes, record package and DLL hashes, and include upstream notices.
+- Acquire signed, version-pinned NuGet packages directly, verify staged bytes, lock package and DLL hashes to the validated candidate, and include upstream notices.
 - Rebuild both Kodi versions and require Windows smoke tests before publication. Physical tuner regression testing remains required.
 
 ## 1.0.1 — Source and dependency cleanup

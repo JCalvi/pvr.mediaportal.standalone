@@ -1,6 +1,6 @@
 # 1.0.2 candidate dependency refresh
 
-See DISTRIBUTION.md for the new dependency versions. The audit below records historical 1.0.1 evidence, not validation of 1.0.2. New package signature verification, build, smoke tests, and corresponding-source review must succeed before public release.
+See DISTRIBUTION.md for the new dependency versions. The audit below records historical 1.0.1 evidence, not validation of 1.0.2. Signed package verification and both candidate builds passed (runs 49276050823 and 49276050966). The upstream SQLite public-domain terms are documented in DISTRIBUTION.md and SOURCE.md. Package and DLL hashes are now locked to the verified inputs; exact upstream build reproducibility is not claimed.
 
 # Final 1.0.1 audit update
 

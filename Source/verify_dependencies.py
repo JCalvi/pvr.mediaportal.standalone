@@ -21,6 +21,7 @@ OUTPUTS = [row[3] for row in PACKAGES]
 def stage(destination, notices):
     destination.mkdir(parents=True, exist_ok=True)
     notices.mkdir(parents=True, exist_ok=True)
+    locked = json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text(encoding='utf-8'))
     records = []
     with tempfile.TemporaryDirectory() as tmp:
         for package, version, member, target in PACKAGES:
@@ -29,6 +30,9 @@ def stage(destination, notices):
             url = f'https://api.nuget.org/v3-flatcontainer/{package}/{version}/{filename}'
             with urllib.request.urlopen(url, timeout=120) as response, path.open('wb') as output:
                 shutil.copyfileobj(response, output)
+            expected = next(r for r in locked if r['package'] == package and r['version'] == version)
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected['package_sha256']:
+                raise ValueError('Unexpected package hash: '+filename)
             subprocess.run(['dotnet', 'nuget', 'verify', '--all', str(path)], check=True)
             with ZipFile(path) as archive:
                 if archive.testzip() is not None:
@@ -42,6 +46,8 @@ def stage(destination, notices):
             record = dict(package=package, version=version, member=member, target=target,
                           package_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                           sha256=hashlib.sha256(content).hexdigest())
+            if record != expected:
+                raise ValueError('Unexpected DLL hash or package member: '+target)
             print(json.dumps(record), flush=True)
             records.append(record)
     (notices/'dependency-manifest.json').write_text(json.dumps(records, indent=2)+'\n', encoding='utf-8')
@@ -49,6 +55,9 @@ def stage(destination, notices):
 
 def verify(destination, notices):
     records = json.loads((notices/'dependency-manifest.json').read_text(encoding='utf-8'))
+    locked = json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text(encoding='utf-8'))
+    if records != locked:
+        raise ValueError('Dependency manifest does not match reviewed hashes')
     if [(r['package'],r['version'],r['member'],r['target']) for r in records] != list(PACKAGES):
         raise ValueError('Unexpected dependency manifest')
     for record in records:

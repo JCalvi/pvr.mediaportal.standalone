@@ -1,0 +1,42 @@
+[
+  {
+    "package": "castle.core",
+    "version": "5.2.1",
+    "member": "lib/net462/Castle.Core.dll",
+    "target": "Castle.Core.dll",
+    "package_sha256": "b8d7bffcf0a76062e1c714292c3c9342ea081f9bbb7460e5ca3736c2a010e03e",
+    "sha256": "d3f5214cfb1861185e8f3aebc0531273371d409d0d118a87615a1e888bacc467"
+  },
+  {
+    "package": "castle.windsor",
+    "version": "6.0.0",
+    "member": "lib/net462/Castle.Windsor.dll",
+    "target": "Castle.Windsor.dll",
+    "package_sha256": "ab4fcd66216a56857a835590fd0b4b53fa02054f0f34be7274438b15e2ef6eb7",
+    "sha256": "74c07faded7c6cd50cee62234f79310a0575b6463c08f38854a84476ef3d1581"
+  },
+  {
+    "package": "log4net",
+    "version": "3.6.0",
+    "member": "lib/net462/log4net.dll",
+    "target": "log4net.dll",
+    "package_sha256": "922f89cf03b369d6f23611bc3ae4c490b17504ef79bc87874fa61ddb5dcdedca",
+    "sha256": "4cbc32e107de32852f5a8c0f84ea5f1366c55ae80c042c4fb0842b1f9d8acb19"
+  },
+  {
+    "package": "system.data.sqlite",
+    "version": "2.0.5",
+    "member": "lib/net471/System.Data.SQLite.dll",
+    "target": "System.Data.SQLite.dll",
+    "package_sha256": "9d4aa5149a80d215fc2d1bedfa7936e5aaff96ecb9d55270d9c4d6109b0d7c90",
+    "sha256": "ac41864b4ba17239ffafb7ee7f70eb0dd787d3c725398aa99cb8f27fc3e246f6"
+  },
+  {
+    "package": "sourcegear.sqlite3",
+    "version": "3.55.0",
+    "member": "runtimes/win-x86/native/e_sqlite3.dll",
+    "target": "e_sqlite3.dll",
+    "package_sha256": "a07646438d251e0ca8530462518bb09a153a75b5a766002b1743ca46922ada77",
+    "sha256": "233c963163b97babb5a6524e4f3b922f1af0f85d0c8ba01819ee39bdbd52c560"
+  }
+]
