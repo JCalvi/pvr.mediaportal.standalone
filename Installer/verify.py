@@ -65,7 +65,7 @@ verify(engine,root/'dependency-notices')
 check_database_dependencies()
 # Ensure the shipped controller and service cannot activate the old remoting
 # transport. The framework still contains historical types; check actual metadata.
-for name in ('TvControl.dll','TvService.exe','MPStandalone.exe','MPStandalone.Setup.exe'):
+for name in ('TvControl.dll','TvService.dll','MPStandalone.dll','MPStandalone.Setup.dll'):
     image=dnfile.dnPE(str(engine/name))
     try:
         for ref in image.net.mdtables.TypeRef.rows:
@@ -79,7 +79,8 @@ print('Verified controller, host and configuration have no legacy remoting trans
 from build_filters import OUTPUTS
 from build_managed import OUTPUTS as MANAGED
 required = {Path(p).name for p in OUTPUTS} | set(MANAGED) | {
-    'e_sqlite3.dll','MPStandalone.exe','MPStandalone.Setup.exe','TvService.exe',
+    'e_sqlite3.dll','MPStandalone.dll','MPStandalone.Setup.dll','TvService.dll',
+    'MPStandalone.exe','MPStandalone.Setup.exe','MPStandalone.Bundle.dll','MPStandalone.Runtime.dll',
     'MPStandalone.Bundle.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
     'TVLibrary.dll','TVServerKodi.dll','XmlTvImport.dll'}
 for path in engine.rglob('*'):
@@ -94,9 +95,17 @@ for path in engine.rglob('*'):
                     '32-bit-only managed dependency: '+str(path))
     finally: image.close()
 print('Verified all native and rebuilt managed images are x64')
-check_control('MPStandalone.Setup.exe',[6,4,0])
-check_control('TvService.exe',[8,58,2])
-check_control('MPStandalone.exe',[0,3,0])
+for path in engine.rglob('*.dll'):
+    if path.name in required and path.name!='e_sqlite3.dll' and path.name!='StreamingServer.dll':
+        image=dnfile.dnPE(str(path))
+        try:
+            require(image.net is not None and b'.NETCoreApp,Version=v10.0' in path.read_bytes(),
+                    'Not rebuilt for .NET 10: '+str(path))
+        finally: image.close()
+print('Verified modern .NET 10 target framework in rebuilt managed assemblies')
+check_control('MPStandalone.Setup.dll',[6,4,0])
+check_control('TvService.dll',[8,58,2])
+check_control('MPStandalone.dll',[0,3,0])
 for line in (root/'runtime.sha256').read_text().splitlines():
     digest,_,rel=line.split()
     require(hashlib.sha256((engine/rel).read_bytes()).hexdigest()==digest,rel)

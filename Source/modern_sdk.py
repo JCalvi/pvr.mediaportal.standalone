@@ -81,7 +81,6 @@ def compile_cs(output,sources,references,framework,extra=()):
         'Deterministic':'true',
         'NuGetAudit':'true',
         'NuGetAuditMode':'all',
-        'NoWarn':'MSB3277', # provisional only; review dependency graph before release
         'DefineConstants':'TRACE;NET10_0;NET;NETCOREAPP',
     }
     if name in ('MPStandalone','MPStandalone.Setup'):
@@ -140,7 +139,7 @@ def compile_cs(output,sources,references,framework,extra=()):
         print('Modern SDK building',output,flush=True)
         try:
             run('dotnet','build',csproj,'-c','Release','-o',out,
-                '--configfile',ROOT/'Source/ModernNuGet.Config','--nologo',
+                '-p:RestoreConfigFile='+str(ROOT/'Source/ModernNuGet.Config'),'--nologo',
                 '-v:minimal',cwd=ROOT)
         finally:
             lock=work/'packages.lock.json'

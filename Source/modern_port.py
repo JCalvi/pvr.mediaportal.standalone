@@ -14,6 +14,7 @@ def between(s,a,b,new):
 
 def port_source(path,text,assembly):
     name=Path(path).name
+    if name=='ModernRuntime.cs': return text
     # The modern runtime uses the same private config but does not mutate the
     # ConfigurationManager cache, which may be read-only.
     text=re.sub(r'\b(?:System\.Configuration\.)?(?:ConfigurationManager|ConfigurationSettings)\.AppSettings\b',

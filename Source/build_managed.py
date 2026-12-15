@@ -131,4 +131,5 @@ namespace TvLibrary.Interfaces.Integration
             try:
                 subprocess.run([Path(__file__).resolve().parents[1]/'Engine/PipeSelfTest.exe'],check=True,timeout=40)
             finally:
-                (Path(__file__).resolve().parents[1]/'Engine/PipeSelfTest.exe').unlink()
+                for suffix in ('.exe','.dll','.deps.json','.runtimeconfig.json'):
+                    (Path(__file__).resolve().parents[1]/'Engine'/('PipeSelfTest'+suffix)).unlink(missing_ok=True)

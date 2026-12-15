@@ -14,7 +14,10 @@ manifest=ET.parse(addon/'addon.xml')
 assert api==manifest.find(".//import[@addon='kodi.binary.instance.pvr']").get('version')
 assert api=={'21':'8.3.0','22':'9.2.0'}[sys.argv[2]]
 engine=root/'Engine'
-shutil.copy(engine/'MPStandalone.Bundle.exe',addon)
+import json
+modern=json.loads((root/'modern-files.json').read_text(encoding='utf-8'))
+for name in modern['launcher']:
+    shutil.copy(engine/name,addon)
 assert manifest.getroot().get('id')==addon.name
 assert manifest.getroot().get('name')=='MediaPortal PVR Standalone Client'
 shutil.copytree(root/'Notices',addon/'Notices')
@@ -35,7 +38,14 @@ from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
 from build_managed import OUTPUTS as MANAGED_OUTPUTS
 files += MANAGED_OUTPUTS
-files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','MPStandalone.Setup.exe','MPStandalone.Setup.exe.config','TvService.exe','MPStandalone.exe','MPStandalone.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
+files+=modern['engine']+['Tuning.zip','Gentle.template','MPStandalone.dll.config','MPStandalone.Setup.dll.config']
+files=sorted(set(files))
+assert not any(Path(n).name.startswith(('ModernProbe','CheckKnc','PipeSelfTest','MPStandalone.Bundle')) for n in files)
+assert 'MPStandalone.dll' in files and 'MPStandalone.runtimeconfig.json' in files
+assert 'MPStandalone.Setup.dll' in files and 'TvService.dll' in files
+for name in ('MPStandalone','MPStandalone.Setup'):
+    runtime=json.loads((engine/(name+'.runtimeconfig.json')).read_text())
+    assert runtime['runtimeOptions']['tfm']=='net10.0'
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
     for name in sorted(files):

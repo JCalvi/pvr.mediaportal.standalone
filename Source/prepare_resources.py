@@ -39,8 +39,8 @@ def generate_resources(project, work, exclude=()):
             raise ValueError('Duplicate or invalid resource name '+name)
         names.add(name)
         target = work/name
-        subprocess.run([resgen,'/useSourcePath',src,target],check=True)
-        resources.append('-resource:'+str(target)+','+name)
+        # Let the modern SDK compile the editable resx with its supported resource writer.
+        resources.append('-resx:'+str(src.resolve())+','+name)
     if not resources:
         raise ValueError('No resources compiled: '+str(project))
     print('Generated',len(resources),'editable resources for',project.stem,flush=True)

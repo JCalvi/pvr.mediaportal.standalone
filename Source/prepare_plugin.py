@@ -38,6 +38,5 @@ def prepare_plugin(work):
     for form in ['CreateShareForm','SetupForm']:
         name='TVServerKodi.Forms.'+form+'.resources'
         path=work/name
-        subprocess.run([sdk/'resgen.exe','/useSourcePath',src/'Forms'/(form+'.resx'),path],check=True)
-        resources.append('-resource:'+str(path)+','+name)
+        resources.append('-resx:'+str((src/'Forms'/(form+'.resx')).resolve())+','+name)
     return sources,resources

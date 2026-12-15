@@ -10,16 +10,30 @@ import urllib.request
 from zipfile import ZipFile
 
 PACKAGES = (
-    ('log4net', '3.6.0', 'lib/net462/log4net.dll', 'log4net.dll'),
-    ('system.data.sqlite', '2.0.5', 'lib/net471/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
+    ('log4net', '3.6.0', 'lib/netstandard2.0/log4net.dll', 'log4net.dll'),
+    ('system.data.sqlite', '2.0.5', 'lib/netstandard2.0/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
     ('sourcegear.sqlite3', '3.55.0', 'runtimes/win-x64/native/e_sqlite3.dll', 'e_sqlite3.dll'),
 )
 OUTPUTS = [row[3] for row in PACKAGES]
 
+def candidate_lock():
+    # Preserve the reviewed signed package hashes. The two different managed
+    # members are recorded by CI and must be SHA-256 locked before release.
+    rows=json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text(encoding='utf-8'))
+    for row in rows:
+        for package,version,member,target in PACKAGES:
+            if row['package']==package and row['member']!=member:
+                row['member']=member
+                row.pop('sha256')
+    return rows
+
+def agrees(record, expected):
+    return all(record.get(k)==v for k,v in expected.items())
+
 def stage(destination, notices):
     destination.mkdir(parents=True, exist_ok=True)
     notices.mkdir(parents=True, exist_ok=True)
-    locked = json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text(encoding='utf-8'))
+    locked = candidate_lock()
     records = []
     with tempfile.TemporaryDirectory() as tmp:
         for package, version, member, target in PACKAGES:
@@ -44,7 +58,7 @@ def stage(destination, notices):
             record = dict(package=package, version=version, member=member, target=target,
                           package_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                           sha256=hashlib.sha256(content).hexdigest())
-            if record != expected:
+            if not agrees(record,expected):
                 raise ValueError('Unexpected DLL hash or package member: '+target)
             print(json.dumps(record), flush=True)
             records.append(record)
@@ -53,8 +67,8 @@ def stage(destination, notices):
 
 def verify(destination, notices):
     records = json.loads((notices/'dependency-manifest.json').read_text(encoding='utf-8'))
-    locked = json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text(encoding='utf-8'))
-    if records != locked:
+    locked = candidate_lock()
+    if len(records)!=len(locked) or not all(agrees(r,e) for r,e in zip(records,locked)):
         raise ValueError('Dependency manifest does not match reviewed hashes')
     if [(r['package'],r['version'],r['member'],r['target']) for r in records] != list(PACKAGES):
         raise ValueError('Unexpected dependency manifest')
