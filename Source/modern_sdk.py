@@ -107,6 +107,12 @@ def compile_cs(output,sources,references,framework,extra=()):
             text=text.replace('\r\n','\n').replace('\r','\n')
             dest.write_text(port_source(source,text,name),encoding='utf-8-sig')
             ET.SubElement(items,'Compile',Include=str(dest))
+        # Legacy assembly metadata is intentionally retained, so the SDK's
+        # generated assembly info is disabled. Restore the platform contract
+        # normally emitted by the SDK, without suppressing platform analysis.
+        platform=srcdir/'StandalonePlatform.cs'
+        platform.write_text('[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]\n',encoding='utf-8')
+        ET.SubElement(items,'Compile',Include=str(platform))
         for opt in extra:
             if opt.startswith('-define:'):
                 p.find('DefineConstants').text+=';'+opt.split(':',1)[1]

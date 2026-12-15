@@ -39,6 +39,89 @@ def port_source(path,text,assembly):
 
 ''')
             text=text.replace('using System.Management;','')
+    if assembly=='TVLibrary' and name in ('DigitalDevices.cs','DigitalEveryWhere.cs','Twinhan.cs'):
+        # Existing CI poll loops already observe StopThread. Publish the
+        # stop request and wait for completion before freeing driver memory.
+        text=text.replace('private bool StopThread;','private volatile bool StopThread;')
+        stop='''      StopThread = true;
+      Thread worker = CiMenuThread;
+      if (worker != null)
+      {
+        if (worker == Thread.CurrentThread || !worker.Join(5000))
+          throw new TimeoutException("CI worker did not stop; refusing to free active driver resources.");
+        CiMenuThread = null;
+      }'''
+        # A terminated worker requires no abort; it is safe to replace.
+        old='''      if (CiMenuThread != null && !CiMenuThread.IsAlive)
+      {
+        CiMenuThread.Abort();
+        CiMenuThread = null;
+      }'''
+        new=old.replace('        CiMenuThread.Abort();\n','')
+        if text.count(old)!=1: raise ValueError('Unexpected CI restart '+name)
+        text=text.replace(old,new)
+        old='''      if (CiMenuThread != null)
+      {
+        CiMenuThread.Abort();
+        CiMenuThread = null;
+      }'''
+        if name!='Twinhan.cs':
+            if text.count(old)!=1: raise ValueError('Unexpected CI stop '+name)
+            text=text.replace(old,stop)
+        old='''      if (CiMenuThread != null)
+      {
+        try
+        {
+          CiMenuThread.Abort();
+        }
+        catch {}
+      }'''
+        if name!='DigitalDevices.cs':
+            if text.count(old)!=1: raise ValueError('Unexpected CI disposal '+name)
+            text=text.replace(old,stop if name=='Twinhan.cs' else '      StopCiHandlerThread();')
+        text=text.replace('catch (ThreadAbortException) {}','')
+        if '.Abort()' in text: raise ValueError('Remaining CI abort '+name)
+    if assembly=='TVLibrary' and name=='TurboSight.cs':
+        text=text.replace('private bool _stopMmiHandlerThread;','private volatile bool _stopMmiHandlerThread;')
+        text=text.replace('TvLibrary.Log.Log.Debug("Turbosight: aborting old MMI handler thread");','TvLibrary.Log.Log.Debug("Turbosight: discarding completed MMI handler thread");')
+        text=text.replace('                this._mmiHandlerThread.Abort();\n','')
+        old='''            if (_mmiHandlerThread != null && _mmiHandlerThread.IsAlive)
+            {
+                _stopMmiHandlerThread = true;
+                // In the worst case scenario it should take approximately
+                // twice the thread sleep time to cleanly stop the thread.
+                _mmiHandlerThread.Join(MmiHandlerThreadSleepTime * 2);
+                if (_mmiHandlerThread.IsAlive)
+                {
+                    TvLibrary.Log.Log.Debug("Turbosight: warning, failed to join MMI handler thread => aborting thread");
+                    _mmiHandlerThread.Abort();
+                }
+                _mmiHandlerThread = null;
+            }'''
+        new='''            _stopMmiHandlerThread = true;
+            Thread worker = _mmiHandlerThread;
+            if (worker != null)
+            {
+                if (worker == Thread.CurrentThread || !worker.Join(5000))
+                    throw new TimeoutException("Turbosight MMI worker did not stop; refusing to free active driver resources.");
+                _mmiHandlerThread = null;
+            }'''
+        if text.count(old)!=1: raise ValueError('Unexpected Turbosight CI stop')
+        text=text.replace(old,new)
+        text=re.sub(r'(?m)^[ \t]*catch \(ThreadAbortException\)\n[ \t]*\{\n[ \t]*\}\n','',text)
+        old='''                if (this._mmiHandlerThread != null)
+                {
+                    this._stopMmiHandlerThread = true;
+                    Thread.Sleep(0xbb8);
+                }
+                this.CloseCi();'''
+        if text.count(old)!=1: raise ValueError('Unexpected Turbosight disposal')
+        text=text.replace(old,'                this.CloseCi();')
+        if '.Abort()' in text: raise ValueError('Remaining Turbosight abort')
+    if name in ('DeviceDetector.cs','LocalDeviceDetector.cs'):
+        # Keep the hash algorithm (persistent device identity), but avoid the
+        # obsolete implementation class and dispose the provider.
+        text=text.replace('new SHA1Managed().ComputeHash(data)','SHA1.HashData(data)')
     if assembly=='TVLibrary' and name=='FileAccess.cs':
         # Preserve Windows ACL semantics using the modern FileInfo APIs.
         text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.GetAccessControl(new global::System.IO.FileInfo(\1))',text)
