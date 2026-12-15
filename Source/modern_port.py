@@ -191,6 +191,31 @@ def port_source(path,text,assembly):
             pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
             text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]\n\1\2',text)
             if count!=1: raise ValueError('Unexpected runtime form property '+name+'.'+prop)
+    if assembly=='MPStandalone.Setup':
+        # Internal scan accumulator: rename declaration and all setup references.
+        text=re.sub(r'\bsuminfo\b','ScanSummary',text)
+    if assembly=='MPStandalone.Setup' and name=='SearchSHOUTcast.cs':
+        # Retain default proxy credentials without sending them to the origin.
+        # Preserve synchronous UI behavior and the existing ASCII decoding.
+        text,count=re.subn(r'(?m)^[ \t]*WebClient myWebClient = new WebClient\(\);[^\n]*\n[ \t]*myWebClient\.Proxy\.Credentials = CredentialCache\.DefaultCredentials;\n','',text)
+        if count!=2: raise ValueError('Unexpected SHOUTcast clients')
+        old='byte[] HTMLbuffer = myWebClient.DownloadData(address);'
+        if text.count(old)!=1: raise ValueError('Unexpected SHOUTcast search')
+        text=text.replace(old,'''byte[] HTMLbuffer;
+      using (var handler = new System.Net.Http.HttpClientHandler { DefaultProxyCredentials = CredentialCache.DefaultCredentials })
+      using (var client = new System.Net.Http.HttpClient(handler))
+        HTMLbuffer = client.GetByteArrayAsync(address).GetAwaiter().GetResult();''')
+        old='myWebClient.DownloadFile(file_loc, "SCtemp.tmp");'
+        if text.count(old)!=1: raise ValueError('Unexpected SHOUTcast playlist')
+        text=text.replace(old,'''using (var handler = new System.Net.Http.HttpClientHandler { DefaultProxyCredentials = CredentialCache.DefaultCredentials })
+        using (var client = new System.Net.Http.HttpClient(handler))
+        using (var response = client.GetAsync(file_loc, System.Net.Http.HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
+        {
+          response.EnsureSuccessStatusCode();
+          using (var output = File.Create("SCtemp.tmp"))
+            response.Content.CopyToAsync(output).GetAwaiter().GetResult();
+        }''')
+        if 'myWebClient' in text: raise ValueError('Unexpected SHOUTcast client use')
     if assembly=='MPStandalone.Setup' and name=='ImportExport.cs':
         # The pinned importer never reads or increments this local counter.
         old='        int cardCount = 0;\n'
