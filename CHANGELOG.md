@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.7 — Local controller IPC (candidate)
+
+- Replace .NET Remoting TCP channels and callback listeners with a versioned, current-user/session named pipe.
+- Generate strongly typed client and server operations from the pinned TV controller interface; retain ref/out arguments and polymorphic tuner/channel data.
+- Deliver conditional-access menu notifications as bounded value snapshots over the same pipe; no remote object activation or BinaryFormatter.
+- Call the controller directly within the engine and bundled plugins.
+- Preserve the Kodi PVR and RTSP loopback protocols, database schema, settings and update backups.
+- Test controller serialization, callback delivery, actual engine IPC and the absence of legacy TCP control listeners before publication.
+
 ## 1.0.6 — Digital broadcast and runtime integrity
 
 - Remove built-in IPTV and analogue/capture tuner discovery and their native/configuration files; retain digital BDA, satellite and configuration previews.

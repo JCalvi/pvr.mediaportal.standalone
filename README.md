@@ -4,7 +4,7 @@ Watch, pause and record digital broadcast TV in Kodi on the same Windows PC as y
 
 **Windows x64 · Kodi 21 Omega and 22 Piers**
 
-The engine starts with Kodi. No separate service, launcher or MediaPortal installation is required for playback. Only local clients can connect. A running engine is required for recording and guide collection.
+The engine starts with Kodi. No separate service, launcher or MediaPortal installation is required for playback. Only local clients can connect. Configuration uses a private Windows named pipe; Kodi playback uses the local PVR protocol. A running engine is required for recording and guide collection.
 
 ## Getting started
 

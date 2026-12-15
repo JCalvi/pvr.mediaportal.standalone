@@ -2,7 +2,7 @@
 
 This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-## 1.0.6 x64 release
+## 1.0.7 x64 candidate
 
 All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
@@ -27,3 +27,5 @@ Both x64 Kodi targets passed native architecture verification, SQLite, DirectSho
 1.0.5 changes resource staging only; the locked dependencies and original source inputs remain unchanged. The release repeats both Windows builds and adds profile initialization and missing-resource recovery checks.
 
 1.0.6 removes Castle and the analogue/IPTV native filters, retaining log4net and the SQLite packages with unchanged signed package and DLL hashes. Both candidate builds passed automated validation; physical tuner regression testing remains pending.
+
+1.0.7 changes the local control transport only, using the existing .NET Framework 4.8 named pipe and data-contract facilities. No new third-party dependencies. Automated and physical tuner validation remain pending.

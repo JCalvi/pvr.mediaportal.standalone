@@ -1,0 +1,49 @@
+name: Validate standalone 1.0.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/candidate-1.0.7.yml', 'Source/**', 'PVR/**', 'Installer/**', 'templates/**', 'build.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: standalone-candidate-1.0.7
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kodi: ['21', '22']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Recover exact non-binary inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Source/recover_inputs.py "$env:RUNNER_TEMP\mp2-inputs" "$env:RUNNER_TEMP\mp2-extract"
+      - name: Compile and smoke-test the candidate package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install dnfile==0.18.0 dncil==1.0.2
+          python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
+          python PVR/smoke.py native
+          $name = "pvr.mediaportal.standalone-1.0.7-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: standalone-1.0.7-kodi${{ matrix.kodi }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
