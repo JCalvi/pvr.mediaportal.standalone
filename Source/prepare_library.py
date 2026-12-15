@@ -36,6 +36,23 @@ namespace TvLibrary.Implementations
         if s.count(old)!=1: raise ValueError('Unexpected TVLibrary source: '+old)
         path.write_text(s.replace(old,new),encoding='utf-8-sig')
 
+    # Graph dumps are diagnostics, not required for playback. Read the
+    # host's existing VerboseLogging switch without adding an engine dependency.
+    patch(lib/'Implementations/Helper/FilterGraphTools.cs',
+          'public static void SaveGraphFile(IGraphBuilder graphBuilder, string fileName)\n    {',
+          'public static void SaveGraphFile(IGraphBuilder graphBuilder, string fileName)\n    {\n      if (!Object.Equals(AppDomain.CurrentDomain.GetData("KodiTV.VerboseLogging"), true)) return;')
+    # Discovery and CardId assignment only read defaults. Actual analog graph
+    # construction, reload and explicit setup edits continue to save settings.
+    analog=lib/'Implementations/Analog/Graphs/Analog/TvCardAnalog.cs'
+    patch(analog, '''_epgGrabbing = false;
+      _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);
+      Configuration.writeConfiguration(_configuration);''', '''_epgGrabbing = false;
+      _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);''')
+    patch(analog, '''_cardId = value;
+        _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);
+        Configuration.writeConfiguration(_configuration);''', '''_cardId = value;
+        _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);''')
+
     api=ca/'KNC/KNCAPI.cs'
     patch(api,'private string[] ValidTuners', '''private static readonly Lazy<bool> available = new Lazy<bool>(LoadHelper);
 

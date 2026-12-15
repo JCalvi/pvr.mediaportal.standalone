@@ -1,3 +1,7 @@
+# 1.0.3 housekeeping
+
+No dependency changes; the release uses the same signed and SHA-256-locked inputs as 1.0.2. Source changes and expanded runtime migration tests are documented in CHANGELOG.md. Physical hardware testing of 1.0.3 remains outstanding.
+
 # 1.0.2 candidate dependency refresh
 
 See DISTRIBUTION.md for the new dependency versions. The audit below records historical 1.0.1 evidence, not validation of 1.0.2. Signed package verification and both candidate builds passed (runs 49276050823 and 49276050966). The upstream SQLite public-domain terms are documented in DISTRIBUTION.md and SOURCE.md. Package and DLL hashes are now locked to the verified inputs; exact upstream build reproducibility is not claimed.

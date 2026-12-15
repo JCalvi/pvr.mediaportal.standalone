@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 — Runtime housekeeping
+
+- Use readable runtime version folders with retained SHA-256 identity and collision-safe suffixes for different same-version builds.
+- Keep the active engine and previous known-good cache; prune recognised obsolete runtimes only after a successful start of the installed engine. Never prune on staging or reuse of an older active engine.
+- Save DirectShow graph dumps only in verbose mode; clear recognised old graph dumps when normal startup succeeds.
+- Avoid creating analogue configuration files during discovery; preserve existing analogue settings and actual graph/configuration writes.
+- Rotate Bundle.log using the same 2 MiB / three-backup policy as engine and setup logs.
+- Extend Windows integration tests to cover legacy cache migration, active-engine reuse, repeated starts, unknown folders, and verbose diagnostics. No dependency or database-schema changes.
+
 ## 1.0.2 — Dependency refresh
 
 - Update Castle Core to 5.2.1 and log4net to 3.6.0; retain current Castle Windsor 6.0.0.

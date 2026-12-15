@@ -55,6 +55,31 @@ namespace KodiTV
             }
         }
 
+        static bool Verbose { get { return String.Equals(ConfigurationManager.AppSettings["VerboseLogging"],"true",StringComparison.OrdinalIgnoreCase); } }
+
+        static void PruneGeneratedGraphs()
+        {
+            if (Verbose) return;
+            try
+            {
+                if ((File.GetAttributes(Paths.Root) & FileAttributes.ReparsePoint)!=0) return;
+                foreach (string path in Directory.GetFiles(Paths.Root,"*.grf",SearchOption.TopDirectoryOnly))
+                {
+                    string name=Path.GetFileName(path);
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(name,@"(?: - (?:DVBT|DVBC|DVBS|ATSC|NA Cable) Graph\.grf$|^analog\.grf$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint)!=0) continue;
+                    // DirectShow graph dumps are structured storage files.
+                    byte[] header=new byte[8];
+                    using (var stream=File.OpenRead(path))
+                        if (stream.Read(header,0,8)!=8 || BitConverter.ToString(header)!="D0-CF-11-E0-A1-B1-1A-E1") continue;
+                    try { File.Delete(path); }
+                    catch (IOException) {}
+                    catch (UnauthorizedAccessException) {}
+                }
+            }
+            catch (Exception ex) { FileLog.Write("Host","Graph cleanup deferred.",ex); }
+        }
+
         static void InstallTuningData()
         {
             // Expand only the guide definition and tuning files. Never replace local edits.
@@ -243,7 +268,7 @@ namespace KodiTV
             // Avoid creating a second PVR user. Disconnecting a PVR client
             // runs StopTimeshift under the shared plugin command mutex.
             TvControl.RemoteControl.HostName = "127.0.0.1";
-            Report("KodiTV 1.0.0. TV control host: " + TvControl.RemoteControl.HostName);
+            Report("MediaPortal PVR Standalone 1.0.3. TV control host: " + TvControl.RemoteControl.HostName);
             bool listening = false;
             for (int i = 0; i < 50 && worker.IsAlive; i++)
             {
@@ -258,6 +283,7 @@ namespace KodiTV
                 Thread.Sleep(200);
             }
             if (!listening) throw new IOException("No listener on port " + pluginPort + ". Check PluginManager entries in KodiTV.log.");
+            PruneGeneratedGraphs();
             Report("TVServerKodi listening on 127.0.0.1:" + pluginPort);
             Report(hidden ? "READY" : "READY. Close Kodi then press Enter to stop.");
             if (setup == null)
@@ -335,6 +361,7 @@ namespace KodiTV
                     EnsureIdle();
                     Directory.CreateDirectory(Paths.Root);
                     LoadSettings();
+                    AppDomain.CurrentDomain.SetData("KodiTV.VerboseLogging",Verbose);
                     Prepare();
                     Start(args.Length == 1 && args[0] == "--check");
                     exitCode = 0;

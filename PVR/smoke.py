@@ -6,7 +6,11 @@ if os.getenv("GITHUB_ACTIONS")!="true" or os.getenv("RUNNER_ENVIRONMENT")!="gith
 root=Path(os.environ['LOCALAPPDATA'])/'MPStandalone'
 if (root/'MP2TVE_3.s3db').exists(): raise SystemExit("Expected a clean test profile")
 folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
-engine=root/'Runtime'/hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()/'Engine'
+version=(folder/'runtime.version').read_text().strip()
+runtime=root/'Runtime'
+engine=runtime/version/'Engine'
+assert version=='1.0.3'
+assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'KodiTV.exe'
 bundle=folder/'KodiTV.Bundle.exe'
 def start():
@@ -16,16 +20,49 @@ def start():
     if rc!=65536+9596: raise RuntimeError('No READY signal or incorrect port')
 try:
     subprocess.run([host,'--check'],timeout=45,check=True)
+    # Simulate two pre-1.0.3 caches, one unknown folder, and legacy dumps.
+    import shutil, zipfile
+    previous=runtime/('A'*64)
+    obsolete=runtime/('B'*64)
+    for target in (previous,obsolete):
+        shutil.copytree(engine.parent,target)
+    os.utime(obsolete,(time.time()-3600,time.time()-3600))
+    unknown=runtime/'user-files'
+    unknown.mkdir()
+    (unknown/'keep.txt').write_text('do not delete')
+    graph=root/'Test tuner - DVBT Graph.grf'
+    graph.write_bytes(bytes.fromhex('D0 CF 11 E0 A1 B1 1A E1')+b'generated')
+    custom=root/'mygraph.grf'
+    custom.write_bytes(graph.read_bytes())
+    subprocess.run([bundle,'--stage'],check=True,timeout=45)
+    assert previous.exists() and obsolete.exists(), 'Staging must not prune'
+    # Start the old hash-named engine before simulating an add-on upgrade.
+    oldhost=previous/'Engine'/'KodiTV.exe'
+    assert subprocess.run([oldhost,'--addon-start'],timeout=155).returncode==65536+9596
+    try:
+        assert subprocess.run([bundle,'--start'],timeout=155).returncode==131072+9596
+        assert previous.exists() and obsolete.exists(), 'Active legacy engine must be retained'
+    finally:
+        subprocess.run([oldhost,'--stop'],timeout=40,check=True)
     start()
+    assert previous.exists() and not obsolete.exists() and unknown.exists()
+    assert (unknown/'keep.txt').read_text()=='do not delete'
+    assert not graph.exists() and custom.exists()
     start()
+    assert previous.exists(), 'Previous good runtime must survive repeated starts'
+    assert not (root/'AnalogCard').exists(), 'Empty profile must not create analog config folder'
     # Emulate an updated add-on with a different runtime hash. Resolve the
     # actual setup directory in a 32-bit process without opening a GUI in CI.
     import shutil, zipfile
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    with zipfile.ZipFile(upgrade/'runtime.dat','w') as payload:
-        payload.writestr('Engine/update.txt','next version')
+    (upgrade/'runtime.version').write_text('1.0.4')
+    shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
+    # Staging a different version while current engine runs is safe.
+    assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
+    assert previous.exists() and (runtime/'1.0.4').exists()
+    # An upgraded setup must still resolve to the active engine, not its own staged files.
     ps=Path(os.environ['WINDIR'])/'SysWOW64/WindowsPowerShell/v1.0/powershell.exe'
     probe="""$ErrorActionPreference='Stop'
 $a=[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'KodiTV.Bundle.exe'))
@@ -84,6 +121,14 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
         ui.wait(timeout=10)
     subprocess.run([host,'--stop'],timeout=40,check=True)
     start()
+    assert previous.exists() and not (runtime/'1.0.4').exists(), 'Unstarted upgrade must not displace rollback'
+    # Preserve diagnostic dumps when verbose logging is enabled.
+    subprocess.run([host,'--stop'],timeout=40,check=True)
+    settings=root/'Settings.config'
+    settings.write_text(settings.read_text().replace('key="VerboseLogging" value="false"','key="VerboseLogging" value="true"'))
+    graph.write_bytes(custom.read_bytes())
+    start()
+    assert graph.exists(), 'Verbose mode must retain graph diagnostics'
 except Exception:
     for name in ['KodiTV','Bundle']:
         log=root/'Log'/(name+'.log')

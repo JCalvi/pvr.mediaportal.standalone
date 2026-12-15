@@ -2,7 +2,7 @@
 
 This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-## Release 1.0.2
+## Release 1.0.3
 
 All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
@@ -24,4 +24,4 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for the component audit and verification hi
 
 ## Validation
 
-Both Windows x64 Kodi targets are compiled and smoke-tested before publication. This tests native loading, the appropriate PVR API, the local engine, SQLite and the configuration/backend protocol. Real tuner and recording regression testing on the rebuilt 1.0.2 candidate remains separate from automated CI. The signed package identity and both candidate builds passed in runs 49276050823 and 49276050966. The release build additionally verifies the exact package and DLL hashes recorded in dependencies.lock.json and repeats smoke tests. Physical hardware testing remains outstanding; exact upstream SQLite build reproducibility is not claimed.
+Both Windows x64 Kodi targets are compiled and smoke-tested before publication. This tests native loading, the appropriate PVR API, the local engine, SQLite and the configuration/backend protocol. The owner confirmed 1.0.2 works on physical hardware. 1.0.3 changes housekeeping only, with unchanged locked third-party dependencies and schema. Its physical tuner and recording regression testing remains separate from automated CI. The signed package identity and both candidate builds passed in runs 49276050823 and 49276050966. The release build additionally verifies the exact package and DLL hashes recorded in dependencies.lock.json and repeats smoke tests. Physical hardware testing of 1.0.3 remains outstanding; exact upstream SQLite build reproducibility is not claimed.

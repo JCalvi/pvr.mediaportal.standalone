@@ -47,8 +47,11 @@ with zipfile.ZipFile(addon/'runtime.dat') as payload:
     assert 'Engine/TVLibrary.dll' in payload.namelist()
     assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())
     print('Engine bytes before compression:',sum(i.file_size for i in payload.infolist()))
+version=manifest.getroot().get('version')
+(addon/'runtime.version').write_text(version+'\n',encoding='ascii')
 subprocess.run([addon/'KodiTV.Bundle.exe','--stage'],check=True,timeout=45)
-dest=Path.home()/'AppData/Local/MPStandalone/Runtime'/hashlib.sha256((addon/'runtime.dat').read_bytes()).hexdigest().upper()
+dest=Path.home()/'AppData/Local/MPStandalone/Runtime'/version
+assert (dest/'.payload-sha256').read_text().strip()==hashlib.sha256((addon/'runtime.dat').read_bytes()).hexdigest().upper()
 for name in files:
     assert (dest/'Engine'/name).read_bytes()==(engine/name).read_bytes(),name
 print('Verified native DLL, API',api,'and staged',len(files),'engine files')

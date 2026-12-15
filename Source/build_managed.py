@@ -51,6 +51,17 @@ def build_managed(repo, work, compile_cs):
         if old not in text: raise ValueError('Unexpected OSInfo source: '+old)
         text=text.replace(old,new)
     osinfo.write_text(text,encoding='utf-8-sig')
+    # Do not create AnalogCard during a read-only discovery of a digital/hybrid
+    # tuner. Existing files are still read; actual writes create the folder.
+    analog=work/T/'TvLibrary.Interfaces/Implementations/Analog/Configuration.cs'
+    text=analog.read_text(encoding='utf-8-sig')
+    old='      Directory.CreateDirectory(Path.GetDirectoryName(fileName));\n      return fileName;'
+    if text.count(old)!=1: raise ValueError('Unexpected analog configuration path')
+    text=text.replace(old,'      return fileName;')
+    old='        XmlTextWriter writer = new XmlTextWriter(fileName, Encoding.UTF8);'
+    if text.count(old)!=1: raise ValueError('Unexpected analog configuration writer')
+    text=text.replace(old,'        Directory.CreateDirectory(Path.GetDirectoryName(fileName));\n'+old)
+    analog.write_text(text,encoding='utf-8-sig')
     for name,project,refs,framework,flags in PROJECTS:
         proj = work/project
         xml = ET.parse(proj)
