@@ -137,6 +137,32 @@ def main():
             if data.count(old)!=1: raise ValueError('Unexpected native source '+rel+': '+repr(old))
             data=data.replace(old,new)
         path.write_bytes(data)
+    # Keep filename lengths and queue statistics pointer-sized on x64.
+    for writer in ('FileWriterThreaded','MultiFileWriter'):
+        native_edit('TsWriter/source/'+writer+'.cpp',
+                    ('UINT qsize;', 'size_t qsize;'),
+                    ('UINT qsize = 0;', 'size_t qsize = 0;'),
+                    ('MaxBuff: %d', 'MaxBuff: %zu'),
+                    ('Max buffers used = %d', 'Max buffers used = %zu'))
+        native_edit('TsWriter/source/'+writer+'.h',
+                    ('UINT m_maxBuffersUsed;', 'size_t m_maxBuffersUsed;'))
+    for writer in ('FileWriter','FileWriterThreaded'):
+        native_edit('TsWriter/source/'+writer+'.cpp',
+                    ('long length = wcslen(pszFileName);', 'size_t length = wcslen(pszFileName);'))
+    # The filename is bounded by MAX_PATH at assignment. Use signed index
+    # arithmetic here because the backwards extension search uses zero.
+    native_edit('TsWriter/source/FileWriterThreaded.cpp',
+                ('int len=wcslen(m_pFileName)-1;', 'int len=static_cast<int>(wcslen(m_pFileName))-1;'))
+    # Preserve the timeshift metadata format, but check capacity BEFORE copying.
+    native_edit('TsWriter/source/MultiFileWriter.cpp',
+                ('long length = wcslen(pFilename)+1;', 'size_t length = wcslen(pFilename)+1;'),
+                ('memcpy(writePointer, pFilename, length);',
+                 'if (length > 60000u - static_cast<size_t>(writePointer - writeBuffer))\n\t\t{\n\t\t\tdelete[] writeBuffer;\n\t\t\treturn S_FALSE;\n\t\t}\n\t\tmemcpy(writePointer, pFilename, length);'),
+                ('WriteFile(m_hTSBufferFile, writeBuffer, writePointer - writeBuffer, &written, NULL);',
+                 'WriteFile(m_hTSBufferFile, writeBuffer, static_cast<DWORD>(writePointer - writeBuffer), &written, NULL);'))
+    native_edit('TsWriter/source/TextUtil.cpp',
+                ('int len = in.length();', 'size_t len = in.length();'),
+                ('for (int i = 0; i < len; ++i)', 'for (size_t i = 0; i < len; ++i)'))
     native_edit('TsWriter/source/TsWriter.cpp',
                 ('[%x] [%x] - %s', '[%p] [%x] - %s'),
                 ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
