@@ -191,6 +191,12 @@ def port_source(path,text,assembly):
             pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
             text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]\n\1\2',text)
             if count!=1: raise ValueError('Unexpected runtime form property '+name+'.'+prop)
+    if assembly=='MPStandalone.Setup' and name=='ImportExport.cs':
+        # The pinned importer never reads or increments this local counter.
+        old='        int cardCount = 0;\n'
+        if text.count(old)!=1 or len(re.findall(r'\bcardCount\b',text))!=1:
+            raise ValueError('Unexpected import card counter')
+        text=text.replace(old,'')
     if assembly=='MPStandalone.Setup':
         # Runtime dialog inputs and database-backed selections must not be
         # emitted by the designer. InfoText is a normal display property.
