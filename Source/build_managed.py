@@ -19,13 +19,12 @@ PROJECTS = [
  ('Common.Utils.dll',C+'Common.Utils/Common.Utils.csproj','log4net.dll','System.Data System.Web System.Xml',()),
  ('DirectShowLib.dll',C+'DirectShowLib/DirectShowLib.csproj','','System.Data System.Drawing System.Windows.Forms System.Xml',('-define:ALLOW_UNTESTED_INTERFACES',)),
  ('Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll',T+'TvLibrary.IntegrationProvider.Interfaces/TvLibrary.IntegrationProvider.Interfaces.csproj','','System.Data System.Xml System.Xml.Linq System.Data.DataSetExtensions Microsoft.CSharp',()),
- ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Runtime.Remoting System.Web System.Xml',()),
+ ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Web System.Xml',()),
  ('TVDatabase.dll',T+'TVDatabase/TVDatabase.csproj','Gentle.Common.dll Gentle.Framework.dll TvLibrary.Interfaces.dll','System.Data System.Xml',()),
  ('TvControl.dll',T+'TvControl/TvControl.csproj','TvLibrary.Interfaces.dll','System.Data System.Runtime.Serialization System.Windows.Forms System.Xml',()),
  ('TvLibrary.Utils.dll',T+'TvLibrary.Utils/TvLibrary.Utils.csproj','TvLibrary.Interfaces.dll','System.Data System.Web System.Windows.Forms System.Xml Microsoft.CSharp',()),
  ('SetupControls.dll',T+'SetupControls/SetupControls.csproj','Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TVDatabase.dll','System.Data System.Drawing System.Windows.Forms System.Xml',()),
- ('PowerScheduler.Interfaces.dll',C+'PowerScheduler.Interfaces/PowerScheduler.Interfaces.csproj','','System.Data System.Xml',('-unsafe',)),
- ('PluginBase.dll',T+'Plugins/PluginBase/PluginBase.csproj','Gentle.Common.dll Gentle.Framework.dll SetupControls.dll TvControl.dll TVDatabase.dll TvLibrary.Interfaces.dll','System.Data System.Drawing System.ServiceProcess System.Windows.Forms System.Xml',()),
+ ('PluginBase.dll',T+'Plugins/PluginBase/PluginBase.csproj','Gentle.Common.dll Gentle.Framework.dll SetupControls.dll TvControl.dll TVDatabase.dll TvLibrary.Interfaces.dll','System.Data System.Drawing System.Windows.Forms System.Xml',()),
 ]
 OUTPUTS = [p[0] for p in PROJECTS]
 
@@ -100,7 +99,7 @@ namespace TvLibrary.Interfaces.Integration
         if name=='TvLibrary.Interfaces.dll':
             callback=proj.parent/'Interfaces/TvPluginCallback.cs'
             text=callback.read_text(encoding='utf-8-sig')
-            text=text.replace('using System.Runtime.Remoting;','')
+            text=text.replace('using;','')
             text=text.replace(' : MarshalByRefObject','')
             text=text.replace('    public override object InitializeLifetimeService()\n    {\n      return null;\n    }','')
             if 'MarshalByRefObject' in '\n'.join(l for l in text.splitlines() if not l.strip().startswith('//')) or 'override object InitializeLifetimeService' in text:

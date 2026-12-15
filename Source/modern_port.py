@@ -23,6 +23,43 @@ def port_source(path,text,assembly):
                       'MPStandalone.Runtime.Settings.ConfigurationFile')
     text=text.replace('AppDomain.CurrentDomain.SetupInformation.ApplicationBase','AppContext.BaseDirectory')
     text=text.replace('using System.Runtime.Remoting;','')
+    text=text.replace('using System.ServiceProcess;','')
+    text=text.replace('using System.Security.Permissions;','')
+    # Code Access Security is not enforced on modern .NET. Do not carry
+    # obsolete declarative CAS metadata; actual Windows ACLs remain intact.
+    text=re.sub(r'(?m)^[ \t]*\[(?:assembly:\s*)?SecurityPermission\([^\n]*\)\][ \t]*\n','',text)
+    if assembly in ('TvService','MPStandalone.Setup') and name=='Util.cs':
+        if 'public static long GetDiskSize(string drive)' in text:
+            text=between(text,'    public static long GetDiskSize(string drive)',
+                         '    public static string GetSize(','''    public static long GetDiskSize(string drive)
+    {
+      try { return new System.IO.DriveInfo(drive[0]+":\\\\").TotalSize; }
+      catch (Exception) { return -1; }
+    }
+
+''')
+            text=text.replace('using System.Management;','')
+    if assembly=='TVLibrary' and name=='RtspStreaming.cs':
+        text=between(text,'    private IList<IPAddress> GetDefGatewayNetAddresses()',
+                     '    #endregion','''    private IList<IPAddress> GetDefGatewayNetAddresses()
+    {
+      var addresses = new List<IPAddress>();
+      foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+      {
+        if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+        var properties = nic.GetIPProperties();
+        bool gateway = false;
+        foreach (var g in properties.GatewayAddresses)
+          if (g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)) gateway = true;
+        if (!gateway) continue;
+        foreach (var addr in properties.UnicastAddresses)
+          if (addr.Address.AddressFamily == AddressFamily.InterNetwork) addresses.Add(addr.Address);
+      }
+      return addresses;
+    }
+
+''')
+        text=text.replace('using System.Management;','')
     if assembly=='Gentle.Common' and name=='SystemSettings.cs':
         text=text.replace('using System.Web;','')
         text=between(text,'\t\tprivate static string GetMachineName()','\t\tprivate static string GetSystemPath()',
@@ -56,26 +93,6 @@ def port_source(path,text,assembly):
     if assembly=='Gentle.Framework' and name=='ObjectView.cs':
         text=text.replace('using System.Web.UI.WebControls;','')
         text=between(text,'\t\tprivate ArrayList GetGridColumns(','\t\t#region Properties','')
-    if assembly=='PowerScheduler.Interfaces' and name=='EPGWakeupConfig.cs':
-        text=text.replace('using System.Runtime.Serialization.Formatters.Binary;','')
-        text=between(text,'    public EPGWakeupConfig(string serializedConfig)','    public override bool Equals',
-                     '''    public EPGWakeupConfig(string serializedConfig)
-    {
-      // The PowerScheduler plugin is not shipped. Accept only the new explicit
-      // value format, never deserialize a legacy BinaryFormatter object graph.
-      if (String.IsNullOrEmpty(serializedConfig) || !serializedConfig.StartsWith("json:")) return;
-      var options = new System.Text.Json.JsonSerializerOptions { IncludeFields = true };
-      var cfg = System.Text.Json.JsonSerializer.Deserialize<EPGWakeupConfig>(serializedConfig.Substring(5),options);
-      if (cfg == null) throw new InvalidDataException("Invalid wakeup configuration.");
-      Hour=cfg.Hour; Minutes=cfg.Minutes; Days=cfg.Days; LastRun=cfg.LastRun;
-    }
-    public string SerializeAsString()
-    {
-      return "json:"+System.Text.Json.JsonSerializer.Serialize(this,
-        new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
-    }
-
-''')
     if assembly=='TvControl' and name=='Util.cs':
         text=between(text,'    public TResult Run(Func<TResult> function)','    /// <summary>\n    /// \n    /// Executes',
                      '''    public TResult Run(Func<TResult> function)
@@ -91,6 +108,8 @@ def port_source(path,text,assembly):
 
 ''')
     if name=='PipeTransport.cs':
+        text=text.replace('new DataContractSerializer(type,Known,262144,false,false,null)',
+                          'new DataContractSerializer(type,new DataContractSerializerSettings { KnownTypes=Known, MaxItemsInObjectGraph=262144, IgnoreExtensionDataObject=false, PreserveObjectReferences=false })')
         text=text.replace('readonly MemoryStream data=new MemoryStream();',
                           '[ThreadStatic] internal static int Deadline;\n        readonly MemoryStream data=new MemoryStream();')
         text=text.replace('pipe.Connect(5000);','int limit=Deadline>0?Deadline:600000;\n                pipe.Connect(Math.Min(5000,limit));')

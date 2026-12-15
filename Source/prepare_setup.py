@@ -6,7 +6,9 @@ def prepare_setup(repo, mp2, out):
     from prepare_resources import generate_resources
     src=repo/'TvEngine3/TVLibrary/SetupTv'
     out.mkdir()
-    resources=generate_resources(src/'SetupTv.csproj',out,exclude={'SetupDatabaseForm.resx'})
+    # Exclude only unsupported card setup and obsolete Windows service checks.
+    omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','SetupDatabaseForm'}
+    resources=generate_resources(src/'SetupTv.csproj',out,exclude={p+'.resx' for p in omitted})
     resources.append('-win32icon:'+str(src/'images/icon.mpConfig.ico'))
     files=[Path(__file__).with_name('SetupEntry.cs').resolve()]
     files.append(Path(__file__).with_name('LocalNetwork.cs').resolve())
@@ -16,7 +18,7 @@ def prepare_setup(repo, mp2, out):
     paths={str(p.relative_to(src).as_posix()).lower():p for p in src.rglob("*.cs")}
     for node in ET.parse(src/'SetupTv.csproj').iterfind('.//{*}Compile'):
         rel=node.attrib['Include'].replace(chr(92),'/')
-        if rel.startswith('../') or rel in ('Startup.cs','ServiceHelper.cs','SetupDatabaseForm.cs','SetupDatabaseForm.Designer.cs'): continue
+        if rel.startswith('../') or rel in ('Startup.cs','ServiceHelper.cs') or any(rel in (p+'.cs',p+'.Designer.cs') for p in omitted): continue
         text=paths[rel.lower()].read_text(encoding='utf-8-sig').replace('PathManager.GetDataPath','KodiTV.Paths.Root')
         if rel in ('Sections/ScanSettings.cs','Util.cs'):
             from backports import upstream
@@ -48,6 +50,12 @@ def prepare_setup(repo, mp2, out):
             text=text.replace('_pluginLoader.Load();','''_pluginLoader.Load();
         if (!_pluginLoader.Plugins.Exists(p => p.Name == "TVServerKodi"))
           throw new InvalidOperationException("TVServerKodi configuration plugin did not load.");''')
+            # Legacy database rows are retained, but unsupported hardware
+            # cannot create a configuration page or activate a capture graph.
+            import re
+            for kind in ('Analog','DvbIP','Unknown'):
+                text,count=re.subn(r'(?m)^              case CardType\.'+kind+r':\n[\s\S]*?^                break;\n','',text)
+                if count!=1: raise ValueError('Unexpected setup card case '+kind)
             for section in ('ThirdPartyChecks',):
                 text=text.replace('AddSection(new '+section+'());','')
         if rel in ('Sections/TestService.cs','Sections/TestChannels.cs'):

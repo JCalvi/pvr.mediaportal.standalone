@@ -2,6 +2,12 @@
 
 ## 1.0.8 — .NET 10 port (experimental branch)
 
+- Exclude unused analogue/HD-PVR and built-in DVB-IP graph implementations and corresponding configuration pages; preserve imported channel data and digital tuner settings.
+- Remove XMLTV's optional PowerScheduler integration while preserving its own scheduling and import/download functions.
+- Remove unused service checks, service-controller and performance-counter package references and obsolete declarative CAS attributes. Restrict compatibility package references by project.
+- Replace WMI disk-size and default-gateway queries with .NET APIs. Retain WMI device arrival/removal monitoring pending a tested native replacement.
+- Update the named-pipe serializer constructor for modern .NET.
+
 - Target .NET 10 Windows Desktop with native x64 apphosts and a framework-dependent deployment.
 - Rebuild managed libraries through generated SDK projects; compile editable WinForms resources with the modern SDK.
 - Remove the unused SCM/service installation shell and ASP.NET-only Gentle features; use cooperative heartbeat cancellation and named-pipe deadlines.

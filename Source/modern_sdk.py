@@ -22,10 +22,7 @@ PACKAGE_VERSION='10.0.16'
 PACKAGES=(
     'System.Configuration.ConfigurationManager',
     'System.Management',
-    'System.ServiceProcess.ServiceController',
-    'System.Security.Permissions',
     'System.Resources.Extensions',
-    'System.Diagnostics.PerformanceCounter',
 )
 ASSEMBLIES=set()
 FILES=set()
@@ -141,7 +138,15 @@ def compile_cs(output,sources,references,framework,extra=()):
             ET.SubElement(item,'HintPath').text=str(file)
             ET.SubElement(item,'Private').text='true'
         if not launcher:
-            for package in PACKAGES:
+            # Keep only the compatibility packages actually needed by this
+            # compilation; referenced libraries carry their own assembly refs.
+            selected={'System.Configuration.ConfigurationManager'}
+            if 'System.Management' in framework.split():
+                selected.add('System.Management')
+            if any(opt.startswith('-resx:') for opt in extra):
+                selected.add('System.Resources.Extensions')
+            for package in sorted(selected):
+                if package not in PACKAGES: raise ValueError('Unknown package '+package)
                 ET.SubElement(items,'PackageReference',Include=package,Version='['+PACKAGE_VERSION+']')
         csproj=work/(name+'.csproj')
         ET.ElementTree(project).write(csproj,encoding='utf-8',xml_declaration=True)

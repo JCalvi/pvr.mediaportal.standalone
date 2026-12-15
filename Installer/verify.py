@@ -35,7 +35,7 @@ def check_control(name, expected):
     print(name,counts,'virtual cards, controller assignments, card server assignments')
 
 def check_database_dependencies():
-    forbidden = ('castle.core', 'castle.windsor', 'mysql.data', 'gentle.provider.mysql', 'gentle.provider.sqlserver', 'httpserver', 'upnp', 'microsoft.owin', 'owin', 'mediaportal.utilities', 'ionic.zip', 'dxerr9', 'webepg')
+    forbidden = ('castle.core', 'castle.windsor', 'mysql.data', 'system.data.sqlclient', 'microsoft.data.sqlclient', 'powerscheduler.interfaces', 'system.serviceprocess.servicecontroller', 'system.diagnostics.performancecounter', 'gentle.provider.mysql', 'gentle.provider.sqlserver', 'httpserver', 'upnp', 'microsoft.owin', 'owin', 'mediaportal.utilities', 'ionic.zip', 'dxerr9', 'webepg')
     for path in sorted(engine.rglob('*')):
         if path.suffix.lower() not in ('.dll', '.exe'):
             continue

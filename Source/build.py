@@ -75,24 +75,24 @@ with tempfile.TemporaryDirectory() as tmp:
     sources=[p for p in sorted(folder.rglob('*.cs')) if p.name not in
              ('ProjectInstaller.cs','ProjectInstaller.Designer.cs','Service1.Designer.cs')]
     compile_cs('TvService.dll', sources, shared+' Common.Utils.dll PluginBase.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll DirectShowLib.dll',
-               'System.Data System.Xml System.ServiceProcess System.Configuration.Install System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing')
+               'System.Data System.Xml System.Management System.Windows.Forms System.Drawing')
     from backports import xmltv
     sources,resources=xmltv(args.mp1_source.resolve(),args.mp2_server.resolve(),folder)
-    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll PowerScheduler.Interfaces.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression System.IO.Compression.FileSystem",resources)
+    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression System.IO.Compression.FileSystem",resources)
 compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','')
-compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.ServiceProcess System.IO.Compression')
+compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.IO.Compression')
 
 compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))
     compile_cs('Plugins/TVServerKodi.dll',sources,shared+' Common.Utils.dll Gentle.Provider.SQLite.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TVLibrary.dll TvLibrary.Utils.dll',
-               'System.Data System.Drawing System.Management System.Security System.Windows.Forms System.Xml System.Runtime.Remoting',resources)
+               'System.Data System.Drawing System.Management System.Security System.Windows.Forms System.Xml',resources)
 from prepare_setup import prepare_setup
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_setup(args.mp1_source.resolve(),args.mp2_server.resolve(),Path(tmp)/'setup')
     compile_cs('MPStandalone.Setup.exe',sources+[root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll Common.Utils.dll DirectShowLib.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll',
-        'System.Data System.Xml System.ServiceProcess System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing System.Web System.Web.Services System.Deployment',
+        'System.Data System.Xml System.Windows.Forms System.Drawing System.Web',
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
 # Modern .NET does not use legacy assembly binding redirects.

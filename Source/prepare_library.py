@@ -10,7 +10,8 @@ def build_library(repo, compile_cs):
     # LocalDeviceDetector is compiled into TvService. The original detector
     # and DRI network-tuner implementation are unreachable in this product.
     sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in ET.parse(proj).findall('.//{*}Compile')]
-    sources=[p for p in sources if '/Implementations/Dri/' not in p.as_posix()]
+    excluded=('/Implementations/Dri/','/Implementations/Analog/','/Implementations/DVB/Graphs/DVBIP/')
+    sources=[p for p in sources if not any(part in p.as_posix() for part in excluded)]
     # The optional internal BDA network provider still calls these two static
     # logging helpers. Retain them verbatim, without UPnP discovery code.
     detector=lib/'Implementations/DeviceDetector.cs'
@@ -41,17 +42,21 @@ namespace TvLibrary.Implementations
     patch(lib/'Implementations/Helper/FilterGraphTools.cs',
           'public static void SaveGraphFile(IGraphBuilder graphBuilder, string fileName)\n    {',
           'public static void SaveGraphFile(IGraphBuilder graphBuilder, string fileName)\n    {\n      if (!Object.Equals(AppDomain.CurrentDomain.GetData("KodiTV.VerboseLogging"), true)) return;')
-    # Discovery and CardId assignment only read defaults. Actual analog graph
-    # construction, reload and explicit setup edits continue to save settings.
-    analog=lib/'Implementations/Analog/Graphs/Analog/TvCardAnalog.cs'
-    patch(analog, '''_epgGrabbing = false;
-      _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);
-      Configuration.writeConfiguration(_configuration);''', '''_epgGrabbing = false;
-      _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);''')
-    patch(analog, '''_cardId = value;
-        _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);
-        Configuration.writeConfiguration(_configuration);''', '''_cardId = value;
-        _configuration = Configuration.readConfiguration(_cardId, _name, _devicePath);''')
+    # Remove capture implementations, retaining only the data contracts
+    # needed to read old database rows and shared digital controls.
+    hybrid=lib/'Implementations/Hybrid/HybridCardGroup.cs'
+    patch(hybrid,'''      TvCardAnalog analogCard = card as TvCardAnalog;
+      if (analogCard != null)
+      {
+        analogCard.CardId = idCard;
+      }
+''','')
+    base=lib/'Implementations/BaseSubChannel.cs'
+    import re
+    text=base.read_text(encoding='utf-8-sig')
+    text,count=re.subn(r'(?m)^([ \t]*)if \(this is AnalogSubChannel\)\n[ \t]*\{\n[^\n]*\n[ \t]*\}\n[ \t]*else if \(this is HDPVRChannel\)\n[ \t]*\{\n[^\n]*\n[ \t]*\}\n[ \t]*else if \(this is TvDvbChannel\)',r'\1if (this is TvDvbChannel)',text)
+    if count!=2: raise ValueError('Unexpected analogue subchannel branches')
+    base.write_text(text,encoding='utf-8-sig')
 
     api=ca/'KNC/KNCAPI.cs'
     patch(api,'private string[] ValidTuners', '''private static readonly Lazy<bool> available = new Lazy<bool>(LoadHelper);
@@ -154,4 +159,4 @@ namespace TvLibrary.Implementations
     sources.append(repo/profile)
     compile_cs('TVLibrary.dll',sources,
         'Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
-        'System.Data System.Drawing System.Management System.Windows.Forms System.Xml',['-unsafe'])
+        'System.Data System.Drawing System.Windows.Forms System.Xml',['-unsafe'])

@@ -61,5 +61,21 @@ def xmltv(repo, mp2, out):
                       destinationFileName = Path.Combine(root, "tvguide.xml");
                     }
                   }''')
+    # PowerScheduler is not shipped. Keep XMLTV's own timer, importer,
+    # remote guide download and actual power-event handler intact.
+    patch('using TvEngine.PowerScheduler.Interfaces;', '')
+    patch('''        if (GlobalServiceProvider.Instance.IsRegistered<IPowerScheduler>() &&
+            GlobalServiceProvider.Instance.Get<IPowerScheduler>().IsSuspendInProgress())
+        {
+          return;
+        }''','')
+    import re
+    importer=re.sub(r'(?m)^[ \t]*SetStandbyAllowed\((?:true|false)\);[ \t]*\n','',importer)
+    a=importer.index('    private void EPGScheduleDue()')
+    b=importer.index('    #endregion',a)
+    importer=importer[:a]+importer[b:]
+    patch('      RegisterForEPGSchedule();','')
+    if re.search(r'\b(?:IPowerScheduler|IEpgHandler|EPGScheduleHandler|SetStandbyAllowed|RegisterForEPGSchedule)\b',importer):
+        raise ValueError('Remaining XMLTV PowerScheduler dependency')
     target.write_text(importer,encoding='utf-8-sig')
     return [out/'SolutionInfo.cs',target]+sorted(p for p in src.rglob('*.cs') if p.name!=target.name and 'obj' not in p.parts),resources
