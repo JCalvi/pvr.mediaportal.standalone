@@ -137,7 +137,32 @@ def port_source(path,text,assembly):
         text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.GetAccessControl(new global::System.IO.FileInfo(\1))',text)
         text,count_set=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.SetAccessControl\(([^,()]+),\s*([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.SetAccessControl(new global::System.IO.FileInfo(\1), \2)',text)
         if count_get!=1 or count_set!=1: raise ValueError('Unexpected legacy FileAccess ACL calls')
+    if assembly=='TvLibrary.Utils' and name=='OSInfo.cs':
+        # The diagnostic timestamp is UTC (as documented by its producer).
+        old='TimeZone.CurrentTimeZone.ToLocalTime(dt)'
+        if text.count(old)!=1: raise ValueError('Unexpected update timestamp')
+        text=text.replace(old,'TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(dt, DateTimeKind.Utc), TimeZoneInfo.Local)')
+    if assembly=='DirectShowLib' and name=='DsUtils.cs':
+        old='catch (Exception ex)\n        {\n          // ignored'
+        if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
+        text=text.replace(old,'catch (Exception)\n        {\n          // ignored')
+    if assembly=='TVDatabase' and name=='Channel.cs':
+        old='catch (Exception ex)\n            {\n              Log.Error("channelgroup'
+        if text.count(old)!=1: raise ValueError('Unexpected channel group handler')
+        text=text.replace(old,'catch (Exception)\n            {\n              Log.Error("channelgroup')
+    if assembly=='TVDatabase' and name=='PendingDeletion.cs':
+        # Gentle populates the auto-generated key via reflection; new rows
+        # explicitly begin with the existing unsaved key value.
+        old='this._fileName = fileName;'
+        if text.count(old)!=1: raise ValueError('Unexpected pending deletion constructor')
+        text=text.replace(old,'this._idPendingDeletion = 0;\n      '+old)
     if assembly=='TVLibrary' and name=='RtspStreaming.cs':
+        # Resolve addresses directly, retaining the existing IPv4 selection
+        # and avoiding reverse DNS for a literal bind address.
+        if text.count('IPHostEntry local = Dns.GetHostByName(hostName);')!=1 or text.count('in local.AddressList')!=1:
+            raise ValueError('Unexpected RTSP address resolution')
+        text=text.replace('IPHostEntry local = Dns.GetHostByName(hostName);','IPAddress[] local = Dns.GetHostAddresses(hostName);')
+        text=text.replace('in local.AddressList','in local')
         text=between(text,'    private IList<IPAddress> GetDefGatewayNetAddresses()',
                      '    #endregion','''    private IList<IPAddress> GetDefGatewayNetAddresses()
     {
