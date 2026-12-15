@@ -9,7 +9,7 @@ parser.add_argument('mp2_server',type=Path)
 parser.add_argument('mp1_source',type=Path)
 parser.add_argument('--compiler',default='csc')
 parser.add_argument('--framework',type=Path,help='Optional .NET Framework 4.8 reference directory')
-parser.add_argument('--filters',type=Path,required=True,help='Source-built x86 native filter directory')
+parser.add_argument('--filters',type=Path,required=True,help='Source-built x64 native filter directory')
 args=parser.parse_args()
 engine=root/'Engine'
 engine.mkdir(exist_ok=False)
@@ -32,7 +32,7 @@ for path in (root/'templates').iterdir():
     shutil.copyfile(path,engine/path.name)
 
 def compile_cs(output, sources, references, framework, extra=()):
-    flags=['-nologo','-platform:x86','-optimize+','-define:TRACE','-out:'+output]
+    flags=['-nologo','-platform:x64','-optimize+','-define:TRACE','-out:'+output]
     if output in ('KodiTV.exe', 'SetupTv.exe'): flags.append('-win32manifest:'+str(root/'Source/Filters.manifest'))
     if output.endswith('.dll'): flags.append('-target:library')
     framework='System System.Core System.Configuration '+framework

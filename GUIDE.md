@@ -73,7 +73,7 @@ To return to MP2, stop the TV engine and confirm KodiTV.exe has exited before st
 - **Kodi refuses the ZIP** — Check the Kodi major version, Windows x64 architecture and that you downloaded the PVR add-on ZIP rather than the GitHub source archive.
 - **Engine unavailable** — Stop MP2, older TV engine instances and standalone configuration sessions. Restart Kodi. Check `Log\KodiTV.log`, `Log\Bundle.log` and Kodi’s log. Allow recordings to finish before switching versions.
 - **No channels** — Confirm that the channels are visible and mapped to enabled tuners. Clear any incorrect TV group filter. Close Configuration, exit Kodi, wait for KodiTV.exe to exit and start Kodi again.
-- **No live picture** — Stop playback and use **Manual Control** to test a known channel. Check the tuner drivers and the x86 Visual C++ runtime.
+- **No live picture** — Stop playback and use **Manual Control** to test a known channel. Check the tuner drivers and the x64 Visual C++ runtime.
 - **Configuration stops responding** — Check `Log\SetupTv.log` for a status refresh taking longer than five seconds. It records the last polling stage.
 - **More detail needed** — Set `VerboseLogging` to `true` in the profile’s `Settings.config` while stopped, then restart Kodi. Turn it off after reproducing the issue.
 
@@ -89,6 +89,6 @@ The TV engine supports scheduled recordings and timeshifting. It does not genera
 
 ### Optional KNC ONE support
 
-Only owners of supported KNC tuners who use vendor-specific CI or satellite controls need the helper. Close Kodi and Configuration and wait for recordings to finish and KodiTV.exe to exit. Place your own trusted, compatible 32-bit vendor file at `%LOCALAPPDATA%\MPStandalone\Drivers\x86\KNCBDACTRL.dll`. Create the folders if necessary. Start Kodi again.
+Only owners of supported KNC tuners who use vendor-specific CI or satellite controls need the helper. Close Kodi and Configuration and wait for recordings to finish and KodiTV.exe to exit. Place your own trusted, compatible 64-bit vendor file at `%LOCALAPPDATA%\MPStandalone\Drivers\x64\KNCBDACTRL.dll`. Create the folders if necessary. Start Kodi again.
 
 The engine skips KNC detection when the helper is absent. If it cannot load the file or find a required function, it skips the vendor controls. To revert, close the engine and remove the optional file. Leave the versioned Runtime folders alone.

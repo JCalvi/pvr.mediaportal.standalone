@@ -1,4 +1,4 @@
-"""Build the retained x86 filters from their pinned MediaPortal source.
+"""Build the retained x64 filters from their pinned MediaPortal source.
 
 Experimental validation only. These files replace inherited binaries only
 after API, hardware, and licence checks; never publish on build success alone.
@@ -98,15 +98,15 @@ def main():
     for rel in PROJECTS:
         print('Building', rel, flush=True)
         run('msbuild', filters/rel, '/nologo', '/m:2', '/p:Configuration=Release',
-            '/p:Platform=Win32', '/p:BuildProjectReferences=false',
+            '/p:Platform=x64', '/p:BuildProjectReferences=false',
             '/p:SolutionDir='+str(filters)+chr(92), '/verbosity:minimal', cwd=filters)
     for rel in OUTPUTS:
         path = filters/rel
         if not path.is_file():
             raise ValueError('Missing expected native output: '+str(path))
         data = path.read_bytes()
-        if data[:2] != b'MZ' or int.from_bytes(data[int.from_bytes(data[60:64], 'little')+4:int.from_bytes(data[60:64], 'little')+6], 'little') != 0x14c:
-            raise ValueError('Not an x86 PE image: '+str(path))
+        if data[:2] != b'MZ' or int.from_bytes(data[int.from_bytes(data[60:64], 'little')+4:int.from_bytes(data[60:64], 'little')+6], 'little') != 0x8664:
+            raise ValueError('Not an x64 PE image: '+str(path))
         shutil.copyfile(path, out/path.name)
         print(path.name, hashlib.sha256(data).hexdigest(), flush=True)
 

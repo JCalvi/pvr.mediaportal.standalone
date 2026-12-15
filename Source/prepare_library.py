@@ -60,7 +60,7 @@ namespace TvLibrary.Implementations
     private static extern IntPtr LoadLibraryExW(string path, IntPtr file, uint flags);
 
     private static readonly string HelperPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                           "MPStandalone", "Drivers", "x86", "KNCBDACTRL.dll");
+                                           "MPStandalone", "Drivers", "x64", "KNCBDACTRL.dll");
 
     [DllImport("kernel32.dll", ExactSpelling = true)]
     private static extern IntPtr GetProcAddress(IntPtr module, string name);

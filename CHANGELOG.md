@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 — x64 experiment (unreleased)
+
+- Compile the host, setup, bundle, rebuilt managed libraries, and all native DirectShow filters for x64.
+- Use the x64 native SQLite member from the same signed SHA-256-pinned package.
+- Preserve schema 61 and all user data; verify architecture, engine startup and backend protocol in CI. Physical tuner and cross-architecture upgrade testing required before any publication.
+
 ## 1.0.3 — Runtime housekeeping
 
 - Use readable runtime version folders with retained SHA-256 identity and collision-safe suffixes for different same-version builds.

@@ -1,4 +1,4 @@
-// Exercise the compiled x86 TVLibrary without a physical tuner or a vendor DLL.
+// Exercise the compiled x64 TVLibrary without a physical tuner or a vendor DLL.
 using System;
 using System.Reflection;
 using System.Runtime.Serialization;

@@ -13,6 +13,6 @@ The engine starts with Kodi. No separate service, launcher or MediaPortal instal
 3. Select **Add-ons → Install from zip file** and choose the matching release ZIP (or choose Install from repository → JCalvi Kodi Repository → PVR clients). Enable **MediaPortal PVR Standalone Client** under **My add-ons → PVR clients**.
 4. Open **Settings → PVR & Live TV → General → Client specific settings → Configure standalone TV**. Scan only if you have no channels. Restart Kodi and open **TV → Channels**.
 
-You need a local Windows BDA tuner with drivers, .NET Framework 4.8, and the x86 and x64 Visual C++ 2015–2022 runtimes. The native add-on is x64 and the local TV engine runs as a separate x86 process.
+You need a local Windows BDA tuner with drivers, .NET Framework 4.8, and the x64 Visual C++ 2015–2022 runtime. This experimental branch builds the add-on and separate engine as x64. Stable 1.0.3 remains x86 engine; this preview is not published to the Kodi repository.
 
 [User guide](GUIDE.md) · [Build instructions](BUILDING.md) · [Changes](CHANGELOG.md) · [Licence](LICENSE) · [Third-party components](DISTRIBUTION.md) · [Corresponding source](SOURCE.md)

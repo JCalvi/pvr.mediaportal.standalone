@@ -1,4 +1,4 @@
-"""Regression checks against the actual compiled x86 installer payload."""
+"""Regression checks against the actual compiled x64 installer payload."""
 from pathlib import Path
 import sqlite3, zipfile, hashlib, sys
 import dnfile
@@ -13,7 +13,7 @@ def require(ok, message):
 
 def check_control(name, expected):
     image=dnfile.dnPE(str(engine/name))
-    require(image.FILE_HEADER.Machine==0x14c, name+' must be x86')
+    require(image.FILE_HEADER.Machine==0x8664, name+' must be x64')
     counts=[0,0,0]
     for method in image.net.mdtables.MethodDef:
         if not method.Rva:
@@ -63,6 +63,26 @@ sys.path.insert(0,str(root/'Source'))
 from verify_dependencies import verify
 verify(engine,root/'dependency-notices')
 check_database_dependencies()
+# Every native image and rebuilt managed image must be x64. Only the four
+# untouched pure-IL NuGet libraries may use an AnyCPU PE32 container.
+from build_filters import OUTPUTS
+from build_managed import OUTPUTS as MANAGED
+required = {Path(p).name for p in OUTPUTS} | set(MANAGED) | {
+    'e_sqlite3.dll','KodiTV.exe','SetupTv.exe','TvService.exe',
+    'KodiTV.Bundle.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
+    'TVLibrary.dll','TVServerKodi.dll','XmlTvImport.dll'}
+for path in engine.rglob('*'):
+    if path.suffix.lower() not in ('.dll','.exe','.ax'): continue
+    image=dnfile.dnPE(str(path))
+    try:
+        if path.name in required or image.net is None:
+            require(image.FILE_HEADER.Machine==0x8664, 'Non-x64 runtime image: '+str(path))
+        else:
+            require(image.FILE_HEADER.Machine==0x8664 or
+                    (image.net.Flags.CLR_ILONLY and not image.net.Flags.CLR_32BITREQUIRED),
+                    '32-bit-only managed dependency: '+str(path))
+    finally: image.close()
+print('Verified all native and rebuilt managed images are x64')
 check_control('SetupTv.exe',[6,4,0])
 check_control('TvService.exe',[8,58,2])
 check_control('KodiTV.exe',[0,3,0])
