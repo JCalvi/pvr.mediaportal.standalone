@@ -96,6 +96,39 @@ def main():
       _strnicmp(url, "rtsp://", 7) == 0)
     return E_NOTIMPL;
 '''+text[end+6:]
+    # Remove RTSP-only branches without altering the local/UNC file branches.
+    crlf = '\r\n' in text
+    text=text.replace('\r\n','\n')
+    def remove_block(source, marker):
+        start=source.index(marker)
+        opening=source.index('{',start)
+        depth=1
+        end=opening+1
+        while depth:
+            if source[end]=='{': depth+=1
+            elif source[end]=='}': depth-=1
+            end+=1
+        return source[:start]+source[end:]
+    a=text.index('    keyValue = m_rtspClient.m_regRtspGenericTimeout;')
+    b=text.index('    RegCloseKey(key);',a)
+    text=text[:a]+text[b:]
+    for marker in ('  else //RTSP', '\t//are we using RTSP or local file',
+                   '  //are we using rtsp?', '      //are we using rtsp?',
+                   '  else\n  {\n    //yes, we\'re playing a RTSP stream',
+                   '      else\n      {\n        // we are not playing a local file',
+                   'void CTsReaderFilter::PauseRtspStreaming()'):
+        text=remove_block(text,marker)
+    for line in ('  m_rtspClient(m_buffer),','  m_rtspClient.Stop();','  long Old_rtspDuration = -1 ;'):
+        if text.count(line)!=1: raise ValueError('Unexpected TsReader RTSP member: '+line)
+        text=text.replace(line,'')
+    if 'm_rtspClient' in text: raise ValueError('Remaining TsReader RTSP client use')
+    if crlf: text=text.replace('\n','\r\n')
+    header=filters/'TsReader/source/TsReader.h'
+    raw=header.read_bytes()
+    for line in (b'#include "rtspclient.h"',b'  CRTSPClient     m_rtspClient;',b'  void            PauseRtspStreaming();'):
+        if raw.count(line)!=1: raise ValueError('Unexpected TsReader header')
+        raw=raw.replace(line,b'')
+    header.write_bytes(raw)
     reader.write_bytes(text.encode('latin-1'))
     streaming=filters/'StreamingServer/Source/main.cpp'
     text=streaming.read_bytes().decode('latin-1')
