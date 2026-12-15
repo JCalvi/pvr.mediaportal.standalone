@@ -109,7 +109,8 @@ def main():
     native_edit('LiveMedia555/liveMedia/OggFileSink.cpp',
                 ('(u_int64_t)(1 << KFGSHIFT)', '(u_int64_t(1) << KFGSHIFT)'))
     native_edit('LiveMedia555/liveMedia/H263plusVideoStreamParser.cpp',
-                ('%s: Buffer too small (%u)', '%s: Buffer too small (%td)'))
+                ('      fprintf(stderr, "%s: Buffer too small (%u)', '      fprintf(stderr, "%s: Buffer too small (%td)'),
+                ('    fprintf(stderr, "%s: Buffer too small (%u)', '    fprintf(stderr, "%s: Buffer too small (%td)'))
     native_edit('TsWriter/source/TsWriter.cpp',
                 ('[%x] [%x] - %s', '[%p] [%x] - %s'),
                 ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
