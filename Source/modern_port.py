@@ -39,6 +39,11 @@ def port_source(path,text,assembly):
 
 ''')
             text=text.replace('using System.Management;','')
+    if assembly=='TVLibrary' and name=='FileAccess.cs':
+        # Preserve Windows ACL semantics using the modern FileInfo APIs.
+        text,count_get=re.subn(r'\bFile\.GetAccessControl\(([^,()]+)\)',r'System.IO.FileSystemAclExtensions.GetAccessControl(new System.IO.FileInfo(\1))',text)
+        text,count_set=re.subn(r'\bFile\.SetAccessControl\(([^,()]+),\s*([^,()]+)\)',r'System.IO.FileSystemAclExtensions.SetAccessControl(new System.IO.FileInfo(\1), \2)',text)
+        if count_get!=1 or count_set!=1: raise ValueError('Unexpected legacy FileAccess ACL calls')
     if assembly=='TVLibrary' and name=='RtspStreaming.cs':
         text=between(text,'    private IList<IPAddress> GetDefGatewayNetAddresses()',
                      '    #endregion','''    private IList<IPAddress> GetDefGatewayNetAddresses()
