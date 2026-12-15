@@ -7,7 +7,8 @@ def prepare_setup(repo, mp2, out):
     src=repo/'TvEngine3/TVLibrary/SetupTv'
     out.mkdir()
     # Exclude only unsupported card setup and obsolete Windows service checks.
-    omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','SetupDatabaseForm'}
+    omitted={'Sections/CardAnalog','Sections/CardDvbIP','Sections/ThirdPartyChecks','SetupDatabaseForm',
+             'Dialogs/FormAnalogTuningDetail','Dialogs/FormDVBIPTuningDetail'}
     resources=generate_resources(src/'SetupTv.csproj',out,exclude={p+'.resx' for p in omitted})
     resources.append('-win32icon:'+str(src/'images/icon.mpConfig.ico'))
     files=[Path(__file__).with_name('SetupEntry.cs').resolve()]
@@ -31,6 +32,34 @@ def prepare_setup(repo, mp2, out):
       if (servers.Count != 1 || servers[0].HostName != "127.0.0.1")
         throw new InvalidOperationException("Missing KodiTV master.");
       return servers[0].IdServer;'''+text[b:]
+        if rel=='Dialogs/FormEditChannel.cs':
+            # Existing unsupported tuning details remain visible/deletable.
+            # Never allow new ones or invoke a removed editor on an old row.
+            for kind,form in ((0,'FormAnalogTuningDetail'),(7,'FormDVBIPTuningDetail')):
+                old='        case '+str(kind)+':\n          return new '+form+'();\n'
+                if text.count(old)!=1: raise ValueError('Unexpected channel editor '+form)
+                text=text.replace(old,'')
+            text=text.replace('        if (form.ShowDialog(this) == DialogResult.OK)',
+                              '        if (form != null && form.ShowDialog(this) == DialogResult.OK)')
+            text=text.replace('        form.TuningDetail = tuningDetailToEdit;',
+                              '        if (form == null) return;\n        form.TuningDetail = tuningDetailToEdit;')
+            text=text.replace('          btnEditTuningDetail.Enabled = true;\n          menuButtonEdit.Enabled = true;',
+                              '          int kind = _tuningDetails[mpListView1.SelectedIndices[0]].ChannelType;\n          btnEditTuningDetail.Enabled = menuButtonEdit.Enabled = kind >= 1 && kind <= 5;')
+        if rel=='Dialogs/FormChooseTuningDetailType.cs':
+            for button,kind in ((7,0),(6,7)):
+                old='      if (mpRadioButton'+str(button)+'.Checked)\n      {\n        return '+str(kind)+';\n      }\n'
+                if text.count(old)!=1: raise ValueError('Unexpected tuning chooser')
+                text=text.replace(old,'')
+        if rel=='Dialogs/FormChooseTuningDetailType.Designer.cs':
+            # Remove the controls, not merely their visibility.
+            import re
+            text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton[67]\b',line))
+            old='      this.mpRadioButton5.AutoSize = true;'
+            if old not in text: raise ValueError('Missing default digital option')
+            text=text.replace(old,old+'\n      this.mpRadioButton5.Checked = true;\n      this.mpRadioButton5.TabStop = true;')
+            for y in (43,66,89,112):
+                text=text.replace('new System.Drawing.Point(7, '+str(y)+');','new System.Drawing.Point(7, '+str(y-23)+');')
+            text=text.replace('new System.Drawing.Point(8, 158);','new System.Drawing.Point(8, 112);')
         if rel=='SettingsForm.cs':
             a=text.index('        bool isLocal = (server.HostName')
             b=text.index('        cardPage =',a)
@@ -157,4 +186,7 @@ def prepare_setup(repo, mp2, out):
         dest.parent.mkdir(exist_ok=True,parents=True)
         dest.write_text(text,encoding='utf-8-sig')
         files.append(dest)
+    for p in omitted:
+        if any((out/(p+ext)).exists() for ext in ('.cs','.Designer.cs','.resx')):
+            raise ValueError('Discontinued setup source present: '+p)
     return files,resources

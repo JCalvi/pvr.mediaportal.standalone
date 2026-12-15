@@ -59,10 +59,37 @@ def check_database_dependencies():
             image.close()
     print('Verified no external database-provider assembly references in engine')
 
+def check_discontinued_tuners():
+    # Preserve the shared serialized channel/card data types for schema 61
+    # imports. Reject executable tuner graphs and their UI, not legacy rows.
+    forbidden={'tvcardanalog','analogsubchannel','analogscanning','tvcardhdpvr',
+               'hdpvrchannel','tvcarddvbip','tvcarddvbipbuiltin','tvcarddvbipelecard',
+               'dvbipscanning','cardanalog','carddvbip','formanalogtuningdetail',
+               'formdvbiptuningdetail','thirdpartychecks','tunerdri'}
+    for path in sorted(engine.rglob('*.dll')):
+        image=dnfile.dnPE(str(path))
+        try:
+            if image.net is None: continue
+            for table_name in ('TypeDef','TypeRef'):
+                table=getattr(image.net.mdtables,table_name,None)
+                if table is None: continue
+                for row in table.rows:
+                    require(str(row.TypeName).lower() not in forbidden,
+                            str(path)+' contains discontinued tuner type '+str(row.TypeName))
+            resources=getattr(image.net.mdtables,'ManifestResource',None)
+            if resources is not None:
+                for row in resources.rows:
+                    name=str(row.Name).lower()
+                    require(not any(name.endswith('.'+kind+'.resources') for kind in forbidden),
+                            str(path)+' contains discontinued setup resource '+str(row.Name))
+        finally: image.close()
+    print('Verified obsolete tuner implementations and setup forms absent from compiled assemblies')
+
 sys.path.insert(0,str(root/'Source'))
 from verify_dependencies import verify
 verify(engine,root/'dependency-notices')
 check_database_dependencies()
+check_discontinued_tuners()
 # Ensure the shipped controller and service cannot activate the old remoting
 # transport. The framework still contains historical types; check actual metadata.
 for name in ('TvControl.dll','TvService.dll','MPStandalone.dll','MPStandalone.Setup.dll'):
@@ -118,6 +145,7 @@ with zipfile.ZipFile(engine/'Tuning.zip') as z:
     require(z.testzip() is None,'Tuning data damaged')
     names = z.namelist()
     require(len(names) == len(set(names)), 'Duplicate tuning file')
+    require(not any(n.lower().startswith('tuningparameters/dvbip/') for n in names),'Obsolete IPTV tuning data')
     require('xmltv/xmltv.dtd' in names and any(n.startswith('TuningParameters/dvbt/') for n in names), 'Missing tuning definitions')
     require(all(n.startswith('TuningParameters/') or n == 'xmltv/xmltv.dtd' for n in names), 'Unexpected legacy tuning data')
 if len(sys.argv)>1:

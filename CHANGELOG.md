@@ -2,6 +2,10 @@
 
 ## 1.0.8 — .NET 10 port (experimental branch)
 
+- Delete discontinued analogue/HD-PVR, DRI and DVB-IP implementations and their project entries from the prepared source tree, without modifying the pinned upstream checkout.
+- Remove their tuner configuration and channel-editing forms, controls, resources and packaged DVB-IP tuning lists. Keep existing imported database rows and digital/radio-webstream editors.
+- Reject discontinued tuner classes, references and form resources in compiled assemblies during validation.
+
 - Exclude unused analogue/HD-PVR and built-in DVB-IP graph implementations and corresponding configuration pages; preserve imported channel data and digital tuner settings.
 - Remove XMLTV's optional PowerScheduler integration while preserving its own scheduling and import/download functions.
 - Remove unused service checks, service-controller and performance-counter package references and obsolete declarative CAS attributes. Restrict compatibility package references by project.

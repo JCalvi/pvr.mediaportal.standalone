@@ -41,7 +41,7 @@ def prepare(repo, out):
     detector=omit(detector,'// Setup UPnP device detection.', '// Setup other (BDA')
     detector=omit(detector,'// Start detecting UPnP devices.', '\n    }')
     detector=omit(detector,'#region UPnP device detection','#region hardware specific functions')
-    detector='\n'.join(line for line in detector.splitlines() if not line.startswith(('using UPnP.', 'using TvLibrary.Implementations.Dri;')) and
+    detector='\n'.join(line for line in detector.splitlines() if not line.startswith(('using UPnP.', 'using TvLibrary.Implementations.Dri;', 'using TvLibrary.Implementations.Analog;')) and
         not any(call in line for call in ('_knownUpnpDevices.Clear()', '_upnpAgent.Close()', '_upnpControlPoint.Close()')))
     if 'upnp' in detector.lower() or 'SSDP' in detector: raise ValueError('Unexpected network tuner reference')
     # Only digital broadcast tuners. Keep the legacy B2C2 DVB-S device.
@@ -90,6 +90,7 @@ def prepare(repo, out):
     path=out/'TVController.cs'
     text=path.read_text(encoding='utf-8-sig')
     text=text.replace('TVController : MarshalByRefObject, IController','TVController : IController')
+    text=text.replace('using TvLibrary.Implementations.Analog;\n','')
     a=text.index('    #region MarshalByRefObject overrides')
     b=text.index('    #endregion',a)+len('    #endregion')
     text=text[:a]+text[b:]

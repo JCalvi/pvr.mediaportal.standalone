@@ -1,17 +1,33 @@
 """Build TVLibrary from the same pinned source as the controller."""
 from pathlib import Path
 import subprocess
+import shutil
 from xml.etree import ElementTree as ET
 
-def build_library(repo, compile_cs):
+def build_library(repo, work, compile_cs):
     subprocess.run(['git','-C',str(repo),'sparse-checkout','add','TvEngine3/TVLibrary/TVLibrary'],check=True)
-    lib=repo/'TvEngine3/TVLibrary/TVLibrary'
+    original=repo/'TvEngine3/TVLibrary/TVLibrary'
+    lib=work
+    # Only modify a disposable prepared tree, never the pinned source checkout.
+    shutil.copytree(original,lib,ignore=shutil.ignore_patterns('bin','obj'))
+    removed=('Implementations/Dri','Implementations/Analog','Implementations/DVB/Graphs/DVBIP')
+    for relative in removed:
+        path=lib/relative
+        if not path.is_dir(): raise ValueError('Missing discontinued source tree '+relative)
+        shutil.rmtree(path)
     proj=next(lib.glob('*.csproj'))
-    # LocalDeviceDetector is compiled into TvService. The original detector
-    # and DRI network-tuner implementation are unreachable in this product.
-    sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in ET.parse(proj).findall('.//{*}Compile')]
-    excluded=('/Implementations/Dri/','/Implementations/Analog/','/Implementations/DVB/Graphs/DVBIP/')
-    sources=[p for p in sources if not any(part in p.as_posix() for part in excluded)]
+    project=ET.parse(proj)
+    # Remove obsolete project items as well as the implementation files.
+    for group in project.findall('.//{*}ItemGroup'):
+        for item in list(group):
+            relative=item.get('Include','').replace(chr(92),'/')
+            if any(relative==p or relative.startswith(p+'/') for p in removed):
+                group.remove(item)
+    project.write(proj,encoding='utf-8',xml_declaration=True)
+    sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in project.findall('.//{*}Compile')]
+    if any(not path.is_file() for path in sources):
+        raise ValueError('Missing prepared TVLibrary source')
+    print('Deleted discontinued DRI, analogue/HD-PVR and DVB-IP source trees',flush=True)
     # The optional internal BDA network provider still calls these two static
     # logging helpers. Retain them verbatim, without UPnP discovery code.
     detector=lib/'Implementations/DeviceDetector.cs'
@@ -157,6 +173,11 @@ namespace TvLibrary.Implementations
     profile='TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode/Xml.cs'
     subprocess.run(['git','-C',str(repo),'sparse-checkout','add','TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode'],check=True)
     sources.append(repo/profile)
+    # These old imports are not needed by shared digital graph implementations.
+    for path in (hybrid,base):
+        text=path.read_text(encoding='utf-8-sig')
+        path.write_text(text.replace('using TvLibrary.Implementations.Analog;\n',''),encoding='utf-8-sig')
+    assert all(not (lib/p).exists() for p in removed)
     compile_cs('TVLibrary.dll',sources,
         'Gentle.Common.dll Gentle.Framework.dll DirectShowLib.dll TvBusinessLayer.dll TVDatabase.dll TvLibrary.Interfaces.dll TvLibrary.Utils.dll Common.Utils.dll',
         'System.Data System.Drawing System.Windows.Forms System.Xml',['-unsafe'])

@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
     from prepare_business import build_business
     build_business(args.mp1_source.resolve(), Path(tmp)/'business', compile_cs)
     from prepare_library import build_library
-    build_library(args.mp1_source.resolve(),compile_cs)
+    build_library(args.mp1_source.resolve(),Path(tmp)/'library',compile_cs)
     if os.environ.get('GITHUB_ACTIONS') == 'true':
         check=engine/'CheckKnc.exe'
         compile_cs(check.name,[root/'Source/CheckKnc.cs'],'','')
