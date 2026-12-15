@@ -96,7 +96,18 @@ def compile_cs(output,sources,references,framework,extra=()):
         for i,source in enumerate(sources):
             source=Path(source)
             dest=srcdir/(str(i)+'-'+source.name)
-            text=source.read_text(encoding='utf-8-sig')
+            raw=source.read_bytes()
+            if raw.startswith((b'\xff\xfe',b'\xfe\xff')):
+                text=raw.decode('utf-16')
+            else:
+                try:
+                    text=raw.decode('utf-8-sig')
+                except UnicodeDecodeError:
+                    # Legacy Western Windows source predates UTF-8. Never
+                    # discard characters; log the file and decode strictly.
+                    print('Decoding legacy Windows-1252 source:',source,flush=True)
+                    text=raw.decode('cp1252')
+            text=text.replace('\r\n','\n').replace('\r','\n')
             dest.write_text(port_source(source,text,name),encoding='utf-8-sig')
             ET.SubElement(items,'Compile',Include=str(dest))
         for opt in extra:

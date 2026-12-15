@@ -2,18 +2,18 @@
   {
     "package": "log4net",
     "version": "3.6.0",
-    "member": "lib/net462/log4net.dll",
+    "member": "lib/netstandard2.0/log4net.dll",
     "target": "log4net.dll",
     "package_sha256": "922f89cf03b369d6f23611bc3ae4c490b17504ef79bc87874fa61ddb5dcdedca",
-    "sha256": "4cbc32e107de32852f5a8c0f84ea5f1366c55ae80c042c4fb0842b1f9d8acb19"
+    "sha256": "b3fa70f59aa1583a506d48df8cbd0810d034e0219357b29fec0c9878d0e4b418"
   },
   {
     "package": "system.data.sqlite",
     "version": "2.0.5",
-    "member": "lib/net471/System.Data.SQLite.dll",
+    "member": "lib/netstandard2.0/System.Data.SQLite.dll",
     "target": "System.Data.SQLite.dll",
     "package_sha256": "9d4aa5149a80d215fc2d1bedfa7936e5aaff96ecb9d55270d9c4d6109b0d7c90",
-    "sha256": "ac41864b4ba17239ffafb7ee7f70eb0dd787d3c725398aa99cb8f27fc3e246f6"
+    "sha256": "9ffb8db934c51da4cd62645207a713d1c7bdc59dfca39ee2583d80c48df8bf27"
   },
   {
     "package": "sourcegear.sqlite3",
