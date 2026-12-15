@@ -89,6 +89,13 @@ def main():
 }
 
 '''+text[end:]
+    # Reject legacy RTSP URLs and .tsp redirect files before opening any reader.
+    start=text.index('  if ((length > 5) && (_strcmpi(&url[length-4], ".tsp") == 0))')
+    end=text.index('  else\n  {\n    if ((length > 2)',start) if '  else\n  {\n    if ((length > 2)' in text[start:] else text.index('  else\r\n  {\r\n    if ((length > 2)',start)
+    text=text[:start]+'''  if ((length >= 4 && _strcmpi(&url[length-4], ".tsp") == 0) ||
+      _strnicmp(url, "rtsp://", 7) == 0)
+    return E_NOTIMPL;
+'''+text[end+6:]
     reader.write_bytes(text.encode('latin-1'))
     streaming=filters/'StreamingServer/Source/main.cpp'
     text=streaming.read_bytes().decode('latin-1')
