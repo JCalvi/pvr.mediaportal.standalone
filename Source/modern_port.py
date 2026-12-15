@@ -214,6 +214,82 @@ def port_source(path,text,assembly):
         old='[MarshalAs(UnmanagedType.ByValTStr, SizeConst = 42)] public String MenuItem;'
         if text.count(old)!=1: raise ValueError('Unexpected Twinhan menu item')
         text=text.replace(old,old+'\n      public MMIItem() { MenuItem = null; }')
+    if name=='HTTPTransaction.cs':
+        # Preserve one explicit redirect, per-request cookies, origin credentials
+        # for GET only, proxy credentials, and the existing statistics callback.
+        text=text.replace('    private HttpWebResponse _response;\n','')
+        text=text.replace('    private int blockSize = 8196;\n','')
+        start=text.index('      ArrayList Blocks = new ArrayList();')
+        end=text.index('      // Collect sits statistics',start)
+        text=text[:start]+'''      DateTime startTime = DateTime.Now;
+      if (pageRequest.Delay > 0) Thread.Sleep(pageRequest.Delay);
+      string agent = string.IsNullOrEmpty(pageRequest.UserAgent) ? _agent : pageRequest.UserAgent;
+      Uri pageUri = pageRequest.Uri;
+      try
+      {
+        var cookies = new CookieContainer();
+        if (pageRequest.Cookies != string.Empty)
+        {
+          foreach (string cookie in pageRequest.Cookies.Split(';'))
+          {
+            string[] parts = cookie.Split(new char[] {'='}, 2);
+            if (parts.Length == 2)
+            {
+              if (_cookies == null) _cookies = new CookieCollection();
+              _cookies.Add(new Cookie(parts[0], parts[1], "/", pageUri.Host));
+            }
+          }
+        }
+        if (_cookies != null) cookies.Add(_cookies);
+        bool get = pageRequest.PostQuery == string.Empty;
+        using (var handler = new System.Net.Http.HttpClientHandler {
+          AllowAutoRedirect = false, CookieContainer = cookies,
+          DefaultProxyCredentials = CredentialCache.DefaultCredentials,
+          Credentials = get && _auth != null ? _auth.Get(pageUri.Host) : null })
+        using (var client = new System.Net.Http.HttpClient(handler))
+        using (var request = new System.Net.Http.HttpRequestMessage(
+          get ? System.Net.Http.HttpMethod.Get : System.Net.Http.HttpMethod.Post, pageUri))
+        {
+          request.Headers.TryAddWithoutValidation("User-Agent", agent);
+          if (!get) request.Content = new System.Net.Http.StringContent(pageRequest.PostQuery, System.Text.Encoding.UTF8, _postType);
+          using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+          {
+            int status = (int)response.StatusCode;
+            if ((status == 301 || status == 302) && response.Headers.Location != null)
+            {
+              Uri uri = new Uri(pageUri, response.Headers.Location);
+              // Never forward origin credentials or cookies to an unrelated host.
+              using (var redirectHandler = new System.Net.Http.HttpClientHandler {
+                AllowAutoRedirect = false, CookieContainer = cookies,
+                DefaultProxyCredentials = CredentialCache.DefaultCredentials })
+              using (var redirectClient = new System.Net.Http.HttpClient(redirectHandler))
+              using (var redirect = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, uri))
+              {
+                redirect.Headers.TryAddWithoutValidation("User-Agent", agent);
+                redirect.Headers.Referrer = pageUri;
+                using (var reply = redirectClient.SendAsync(redirect).GetAwaiter().GetResult())
+                {
+                  reply.EnsureSuccessStatusCode();
+                  _data = reply.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                }
+              }
+            }
+            else
+            {
+              response.EnsureSuccessStatusCode();
+              _data = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+            }
+          }
+          _cookies = cookies.GetCookies(pageUri);
+        }
+      }
+      catch (Exception ex) when (ex is System.Net.Http.HttpRequestException || ex is OperationCanceledException || ex is IOException)
+      {
+        _error = ex.Message;
+        return false;
+      }
+
+'''+text[end:]
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
