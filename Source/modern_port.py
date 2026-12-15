@@ -151,6 +151,53 @@ def port_source(path,text,assembly):
         text=text.replace(old,'public class WorldTimeZone')
         text=text.replace('public override ','public ')
         text=text.replace('CurrentTimeZone.', 'System.TimeZoneInfo.Local.')
+    if assembly=='Gentle.Common' and name=='GentleException.cs':
+        # Standalone IPC transports error messages, not formatter-serialized exceptions.
+        text=text.replace('using System.Runtime.Serialization;\n','').replace('\t[Serializable]\n','')
+        text=between(text,'\t\t/// <summary>\n\t\t/// Deserialization constructor','\t\t/// <summary>\n\t\t/// The Error enum','\t\t#endregion\n\n')
+    if assembly=='MPStandalone.Setup' and name=='CardDvbS.cs':
+        old='HttpWebRequest request = (HttpWebRequest)WebRequest.Create(satUrl);\n          request.ReadWriteTimeout = 30 * 1000; //thirty secs timeout\n          request.Proxy.Credentials = CredentialCache.DefaultCredentials;'
+        if text.count(old)!=2: raise ValueError('Unexpected satellite download requests')
+        text=text.replace(old,'')
+        old='using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())'
+        if text.count(old)!=2: raise ValueError('Unexpected satellite download responses')
+        text=text.replace(old,'''using (var handler = new System.Net.Http.HttpClientHandler { DefaultProxyCredentials = CredentialCache.DefaultCredentials })
+          using (var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) })
+          using (var response = client.GetAsync(satUrl).GetAwaiter().GetResult())''')
+        text=text.replace('response.GetResponseStream()', 'response.Content.ReadAsStream()')
+        text=text.replace('            item.Text = itemLine + " saving...";','            response.EnsureSuccessStatusCode();\n            item.Text = itemLine + " saving...";')
+        text=text.replace('catch (WebException WebEx)','catch (System.Net.Http.HttpRequestException WebEx)')
+        text=text.replace('WebEx.Status != WebExceptionStatus.ProtocolError','!WebEx.StatusCode.HasValue')
+    if name=='AsyncGetRequest.cs':
+        start=text.index('      HttpWebRequest request = null;')
+        end=text.rindex('\n    }')
+        text=text[:start]+'''      List<string> responseStrings = new List<string>();
+      HttpStatusCode responseCode;
+      try
+      {
+        if (delayMSecs > 0) Thread.Sleep(delayMSecs);
+        using (var handler = new System.Net.Http.HttpClientHandler { DefaultProxyCredentials = CredentialCache.DefaultCredentials })
+        using (var client = new System.Net.Http.HttpClient(handler))
+        {
+          client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", DefaultUserAgent);
+          using (var response = client.GetAsync(targetURL).GetAwaiter().GetResult())
+          {
+            response.EnsureSuccessStatusCode();
+            responseCode = response.StatusCode;
+            using (var reader = new StreamReader(response.Content.ReadAsStream()))
+            {
+              string line;
+              while ((line = reader.ReadLine()) != null) responseStrings.Add(line);
+            }
+          }
+        }
+      }
+      catch (Exception ex)
+      {
+        if (workerError != null) workerError(targetURL, ex);
+        return;
+      }
+      if (workerFinished != null) workerFinished(responseStrings, responseCode, targetURL);'''+text[end:]
     if assembly=='DirectShowLib' and name=='DsUtils.cs':
         old='catch (Exception ex)\n        {\n          // ignored'
         if text.count(old)!=1: raise ValueError('Unexpected ROT cleanup handler')
