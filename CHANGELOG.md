@@ -16,12 +16,12 @@
 - Save DirectShow graph dumps only in verbose mode; clear recognised old graph dumps when normal startup succeeds.
 - Avoid creating analogue configuration files during discovery; preserve existing analogue settings and actual graph/configuration writes.
 - Rotate Bundle.log using the same 2 MiB / three-backup policy as engine and setup logs.
-- Extend Windows integration tests to cover legacy cache migration, active-engine reuse, repeated starts, unknown folders, and verbose diagnostics. No dependency or database-schema changes.
+- Extend Windows integration tests to cover runtime cache cleanup, active-engine reuse, repeated starts, unknown folders, and verbose diagnostics. No dependency or database-schema changes.
 
 ## 1.0.2 — Dependency refresh
 
 - Update Castle Core to 5.2.1 and log4net to 3.6.0; retain current Castle Windsor 6.0.0.
-- Migrate System.Data.SQLite to 2.0.5 with x86 SourceGear.sqlite3 3.55.0; remove SQLite.Interop.dll.
+- Update System.Data.SQLite to 2.0.5 with x86 SourceGear.sqlite3 3.55.0; remove SQLite.Interop.dll.
 - Acquire signed, version-pinned NuGet packages directly, verify staged bytes, lock package and DLL hashes to the validated candidate, and include upstream notices.
 - Rebuild both Kodi versions and require Windows smoke tests before publication. Physical tuner regression testing remains required.
 
@@ -36,7 +36,7 @@
 
 ## 1.0.0 — Preview
 
-- Introduce a separate PVR add-on and engine profile for Windows. Existing KodiTV installations remain separate.
+- Introduce a standalone PVR add-on and engine profile for Windows.
 - Compile the TVServerKodi forms from the pinned source project.
 - Include licensing notices for Castle Core and Apache log4net.
-- Retain local tuner support, channel group selection, guide collection, timeshifting and recording from KodiTV 2.0.7.
+- Provide local tuner support, channel group selection, guide collection, timeshifting and recording.

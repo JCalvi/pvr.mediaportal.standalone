@@ -9,7 +9,7 @@ The engine starts with Kodi. No separate service, launcher or MediaPortal instal
 ## Getting started
 
 1. Download the matching Kodi 21 or 22 Windows x64 ZIP from [Releases](https://github.com/JCalvi/pvr.mediaportal.standalone/releases), or install via the [JCalvi Kodi Repository](https://jcalvi.github.io/kodi-repo/). The source ZIP is for developers, not installation.
-2. [Migrate your profile](GUIDE.md) if you previously used KodiTV. Stop other TV servers using the same tuner and disable the original MediaPortal PVR Client and KodiTV. You can leave IPTV Simple enabled.
+2. Stop any other TV server using the same tuner. If you are switching from MediaPortal, see [Moving from MediaPortal 2.5](GUIDE.md#moving-from-mediaportal-25) before the first start. Disable the original MediaPortal PVR client if installed; IPTV Simple can remain enabled.
 3. Select **Add-ons → Install from zip file** and choose the matching release ZIP (or choose Install from repository → JCalvi Kodi Repository → PVR clients). Enable **MediaPortal PVR Standalone Client** under **My add-ons → PVR clients**.
 4. Open **Settings → PVR & Live TV → General → Client specific settings → Configure standalone TV**. Scan only if you have no channels. Restart Kodi and open **TV → Channels**.
 

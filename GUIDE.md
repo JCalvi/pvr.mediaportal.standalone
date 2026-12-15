@@ -1,21 +1,8 @@
 # MediaPortal PVR Standalone Client user guide
 
-## Switching from KodiTV
+## Getting started
 
-The new ID is `pvr.mediaportal.standalone`. The engine still runs as KodiTV.exe. The new client does not automatically use the old client's settings or KodiTV database.
-
-1. Finish recordings, disable KodiTV and exit Kodi and Configuration. Wait for KodiTV.exe to exit. Back up your Kodi profile, %LOCALAPPDATA%\KodiTV and recordings.
-2. For a clean setup, skip the copies. Otherwise, before the first start, create the destination folders and copy the files in the table. Keep your originals. Stop if the destination already contains data. Use the active Kodi user profile for portable or multi-profile installations.
-3. Install and enable only the new TV client for these tuners. Check the channel group, recording folders, schedules and retention settings. Do not run both engines together.
-
-| File | Copy from | Copy to |
-| --- | --- | --- |
-| settings.xml, if present | %APPDATA%\Kodi\userdata\addon_data\pvr.koditv | %APPDATA%\Kodi\userdata\addon_data\pvr.mediaportal.standalone |
-| MP2TVE_3.s3db | %LOCALAPPDATA%\KodiTV | %LOCALAPPDATA%\MPStandalone |
-
-Copy the database only after a clean shutdown. If a nonempty WAL or journal remains, use a consistent SQLite backup instead. Leave Runtime, Timeshift, Gentle.config and old logs behind. The new profile creates its own Settings.config. Configure custom timeshift paths separately.
-
-**Recordings can still refer to the original video files.** Deleting or expiring a recording in either profile can delete the shared video. Keep backups. Kodi may assign different channel references, so check favourites and timers. For rollback, disable the new client and close Kodi completely before enabling the old one.
+Install the Windows x64 add-on matching your Kodi major version, either from the JCalvi Kodi Repository or from the release ZIP. Stop any other TV server using the same tuner. For a new installation, open Configuration and scan for channels. If you already use MediaPortal 2.5, see [Moving from MediaPortal 2.5](#moving-from-mediaportal-25) before starting the add-on for the first time.
 
 ## Configuration
 
@@ -54,7 +41,7 @@ Open `%LOCALAPPDATA%\MPStandalone` in File Explorer under the same Windows accou
 | `Settings.config` | Timeshift path and logging options |
 | `Log\KodiTV.log` and `Log\SetupTv.log` | Engine and configuration diagnostics |
 
-Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. From 1.0.3, Runtime normally contains readable version folders (for example `Runtime\1.0.3\Engine`). The payload SHA-256 is still checked against a marker; a different build with the same version receives a hash suffix instead of replacing the existing files. After the new engine reports ready, the launcher keeps the active and previous known-good runtimes and removes older recognised caches. From 1.0.4, once the installed x64 engine reports ready, recognised old x86 runtime caches are also removed; only an x64 runtime is eligible for retention as the previous cache. A first upgrade may therefore leave just the current runtime. Historical release ZIPs remain available for manual rollback. User-supplied vendor DLLs and all profile data are left untouched. Cleanup is deferred while an older engine or configuration tool is active and ignores unknown folders and reparse points. An active recording can finish on the old engine. To roll back, exit Kodi and Configuration, let recordings finish and reinstall the previous add-on ZIP; retaining a cache alone is not a database backup. You may remove Runtime manually only when Kodi, Configuration and the engine are stopped; the installed version is recreated on the next start. Leave the rest of the profile intact.
+Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. Runtime contains versioned copies of the x64 engine (for example `Runtime\1.0.4\Engine`). The launcher retains the active runtime and, when available, one previous known-good x64 cache. It removes recognised obsolete caches only after successful startup, and defers cleanup while another engine or configuration session is active. Unknown folders, reparse points, user-supplied drivers and profile data are left untouched. Runtime can be recreated from the installed add-on; it is not a substitute for a database backup. Only remove it manually when Kodi, Configuration and the TV engine are fully stopped.
 
 Graph dumps are generated only with VerboseLogging enabled. Recognised old DirectShow graph dumps are removed on normal engine startup, but other files are left alone. Existing analogue configuration files are preserved; new defaults are no longer written just for tuner discovery. KodiTV, SetupTv and Bundle logs each rotate at 2 MiB with three previous files.
 
@@ -71,7 +58,7 @@ To return to MP2, stop the TV engine and confirm KodiTV.exe has exited before st
 ## Troubleshooting
 
 - **Kodi refuses the ZIP** — Check the Kodi major version, Windows x64 architecture and that you downloaded the PVR add-on ZIP rather than the GitHub source archive.
-- **Engine unavailable** — Stop MP2, older TV engine instances and standalone configuration sessions. Restart Kodi. Check `Log\KodiTV.log`, `Log\Bundle.log` and Kodi’s log. Allow recordings to finish before switching versions.
+- **Engine unavailable** — Stop any other TV server and close standalone configuration sessions. Restart Kodi. Check `Log\KodiTV.log`, `Log\Bundle.log` and Kodi’s log. Allow active recordings to finish before stopping the engine.
 - **No channels** — Confirm that the channels are visible and mapped to enabled tuners. Clear any incorrect TV group filter. Close Configuration, exit Kodi, wait for KodiTV.exe to exit and start Kodi again.
 - **No live picture** — Stop playback and use **Manual Control** to test a known channel. Check the tuner drivers and the x64 Visual C++ runtime.
 - **Configuration stops responding** — Check `Log\SetupTv.log` for a status refresh taking longer than five seconds. It records the last polling stage.

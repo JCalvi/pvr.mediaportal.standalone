@@ -4,7 +4,7 @@ The same signed NuGet packages are retained. The x64 SQLite native member is SHA
 
 # 1.0.3 housekeeping
 
-No dependency changes; the release uses the same signed and SHA-256-locked inputs as 1.0.2. Source changes and expanded runtime migration tests are documented in CHANGELOG.md. Physical hardware testing of 1.0.3 remains outstanding.
+No dependency changes; the release uses the same signed and SHA-256-locked inputs as 1.0.2. Source changes and expanded runtime housekeeping tests are documented in CHANGELOG.md. Physical hardware testing of 1.0.3 remains outstanding.
 
 # 1.0.2 candidate dependency refresh
 
