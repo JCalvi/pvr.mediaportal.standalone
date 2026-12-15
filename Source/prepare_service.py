@@ -161,12 +161,42 @@ def prepare(repo, out):
         dbSettings.TimeShiftFolder = (string)AppDomain.CurrentDomain.GetData("KodiTV.Buffer");
         dbSettings.RecordingFolder = (string)AppDomain.CurrentDomain.GetData("KodiTV.Recordings");
         dbSettings.Persist();''')
-    change('TVController.cs','public void Restart()', '''private string kodiRtspAddress = "127.0.0.1";
-
-    public void Restart()''')
-    change('TVController.cs','_streamer = new RtspStreaming(_ourServer.HostName, _ourServer.RtspPort);','''kodiRtspAddress = "127.0.0.1";
-        _streamer = new RtspStreaming(kodiRtspAddress, _ourServer.RtspPort);''')
-    # Keep the embedded engine independent of installed MP1 configuration.
+    # Direct-file backend: retain legacy controller interface signatures for
+    # IPC/database compatibility, but never instantiate a streaming server.
     path=out/'TVController.cs'
-    path.write_text(path.read_text(encoding='utf-8-sig').replace('_ourServer.HostName, _streamer.Port','kodiRtspAddress, _streamer.Port').replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")'),encoding='utf-8-sig')
+    text=path.read_text(encoding='utf-8-sig')
+    def remove_block(source, marker):
+        start=source.index(marker)
+        opening=source.index('{',start)
+        end=opening+1
+        depth=1
+        while depth:
+            if source[end]=='{': depth+=1
+            elif source[end]=='}': depth-=1
+            end+=1
+        return source[:start]+source[end:]
+    for marker in ('        //stop the RTSP streamer server',
+                   '        if (result == TvResult.Succeeded)\n        {\n          if (!isTimeShifting)'):
+        text=remove_block(text,marker)
+    a=text.index('        bool isTimeShifting;')
+    b=text.index('        TvResult result =',a)
+    text=text[:a]+text[b:]
+    text=re.sub(r'(?m)^[ \t]*[^\n]*_streamer\.(?:Remove|RemoveFile)\([^\n]*\n','',text)
+    for old in ('    private RtspStreaming _streamer;',
+                '        _streamer = new RtspStreaming(_ourServer.HostName, _ourServer.RtspPort);'):
+        if text.count(old)!=1: raise ValueError('Unexpected streaming controller: '+old)
+        text=text.replace(old,'')
+    for signature,body in (
+        ('public string GetStreamingUrl(IUser user)', 'return "";'),
+        ('public string GetRecordingUrl(int idRecording)', 'return "";'),
+        ('public string GetUrlForFile(string fileName)', 'return "";'),
+        ('public int StreamingPort', 'get { return 0; }'),
+        ('public List<RtspClient> StreamingClients', 'get { return new List<RtspClient>(); }'),
+        ('public int ActiveStreams', 'get { return 0; }'),
+    ):
+        pos=text.index(signature)
+        text=remove_block(text,signature)
+        text=text[:pos]+signature+' { '+body+' }'+text[pos:]
+    if '_streamer' in text: raise ValueError('Remaining streaming controller reference')
+    path.write_text(text.replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")'),encoding='utf-8-sig')
 if __name__=='__main__': prepare(Path(sys.argv[1]),Path(sys.argv[2]))
