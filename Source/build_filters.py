@@ -178,6 +178,19 @@ def main():
     native_edit('TsWriter/source/RegistryUtil.cpp',
                 ('LONG result = RegSetValueEx(hKey, lpSubKey, 0, REG_SZ, (LPBYTE)data, _tcslen(data) * sizeof(TCHAR));',
                  'const size_t chars = _tcslen(data);\n  if (chars >= MAXDWORD / sizeof(TCHAR))\n  {\n    LogDebug("Registry string exceeds DWORD byte count");\n    return;\n  }\n  LONG result = RegSetValueEx(hKey, lpSubKey, 0, REG_SZ, (LPBYTE)data, static_cast<DWORD>((chars + 1) * sizeof(TCHAR)));'))
+    # Preserve the COM ABI and reject counts outside its signed 32-bit range.
+    native_edit('TsWriter/source/ChannelScan.cpp',
+                ('if (m_nit.m_nit.satteliteNIT.size()>0) *transponderCount= m_nit.m_nit.satteliteNIT.size();',
+                 'if (m_nit.m_nit.satteliteNIT.size()>0) { if (m_nit.m_nit.satteliteNIT.size()>MAXLONG) return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW); *transponderCount=static_cast<int>(m_nit.m_nit.satteliteNIT.size()); }'),
+                ('else if (m_nit.m_nit.cableNIT.size()>0) *transponderCount= m_nit.m_nit.cableNIT.size();',
+                 'else if (m_nit.m_nit.cableNIT.size()>0) { if (m_nit.m_nit.cableNIT.size()>MAXLONG) return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW); *transponderCount=static_cast<int>(m_nit.m_nit.cableNIT.size()); }'),
+                ('else if (m_nit.m_nit.terrestialNIT.size()>0) *transponderCount= m_nit.m_nit.terrestialNIT.size();',
+                 'else if (m_nit.m_nit.terrestialNIT.size()>0) { if (m_nit.m_nit.terrestialNIT.size()>MAXLONG) return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW); *transponderCount=static_cast<int>(m_nit.m_nit.terrestialNIT.size()); }'))
+    native_edit('TsWriter/source/BaseScteParser.cpp',
+                ('return m_mServices.size();', 'return m_mServices.size() > MAXLONG ? MAXLONG : static_cast<int>(m_mServices.size());'),
+                ('sourceId = m_mServices.size() + 1;', 'if (m_mServices.size() >= MAXLONG) { LogDebug("BaseScteParser: service ID capacity exceeded"); return; }\n    sourceId = static_cast<int>(m_mServices.size() + 1);'))
+    native_edit('TsReader/source/DeMultiplexer.cpp',
+                ('count = m_pids.TeletextInfo.size();', 'if (m_pids.TeletextInfo.size() > MAXLONG) { count = 0; return false; }\n    count = static_cast<__int32>(m_pids.TeletextInfo.size());'))
     native_edit('TsWriter/source/TsWriter.cpp',
                 ('[%x] [%x] - %s', '[%p] [%x] - %s'),
                 ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
