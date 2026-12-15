@@ -189,6 +189,8 @@ def main():
     project_text=reader_project.read_text(encoding='utf-8-sig')
     project_text,n=re.subn(r'(?m)^[ \t]*<Cl(?:Compile|Include) Include="source\\RTSP[^"]+" />\n','',project_text)
     if n!=4: raise ValueError('Unexpected TsReader RTSP project items')
+    project_text,n=re.subn(r'(?m)^[ \t]*<Cl(?:Compile|Include) Include="source\\MemorySink\.(?:cpp|h)" />\n','',project_text)
+    if n!=2: raise ValueError('Unexpected TsReader memory sink project items')
     project_text,n=re.subn(r'(?ms)^[ \t]*<ProjectReference Include="[^"]*LiveMedia555[^"]*">.*?</ProjectReference>\n','',project_text)
     if n!=1: raise ValueError('Unexpected TsReader Live555 project reference')
     project_text=re.sub(r'[^;<>]*LiveMedia555[^;<>]*;', '', project_text, flags=re.I)
