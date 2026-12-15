@@ -143,6 +143,26 @@ static class Bundle
     {
         return RuntimeName(id) && Complete(Path.Combine(Runtime,id));
     }
+    static int Machine(string dir)
+    {
+        try
+        {
+            string path=Path.Combine(dir,"Engine","KodiTV.exe");
+            if (IsLink(path)) return 0;
+            using (var input=File.OpenRead(path))
+            using (var reader=new BinaryReader(input))
+            {
+                if (input.Length<64 || reader.ReadUInt16()!=0x5a4d) return 0;
+                input.Position=60;
+                int offset=reader.ReadInt32();
+                if (offset<64 || offset>input.Length-6) return 0;
+                input.Position=offset;
+                if (reader.ReadUInt32()!=0x00004550) return 0;
+                return reader.ReadUInt16();
+            }
+        }
+        catch (Exception) { return 0; }
+    }
     static void RememberGood(string engine,bool prune)
     {
         // No cleanup during --stage, failed starts, or when an old engine
@@ -161,9 +181,14 @@ static class Bundle
                 string[] old=File.Exists(History) && !IsLink(History) ? File.ReadAllLines(History) : new string[0];
                 var candidates=Directory.GetDirectories(Runtime).Select(Path.GetFileName)
                     .Where(id=>KnownRuntime(id) && !Same(id,current)).ToArray();
-                string previous=old.FirstOrDefault(id=>candidates.Any(c=>Same(c,id)));
+                // Once the installed x64 engine is ready, retain only x64
+                // rollback caches. An older active engine can still finish
+                // its recording; the reuse path never prunes.
+                bool x64=Machine(Path.Combine(Runtime,current))==0x8664;
+                var eligible=candidates.Where(id=>!prune || !x64 || Machine(Path.Combine(Runtime,id))==0x8664).ToArray();
+                string previous=old.FirstOrDefault(id=>eligible.Any(c=>Same(c,id)));
                 if (previous==null)
-                    previous=candidates.OrderByDescending(id=>Directory.GetLastWriteTimeUtc(Path.Combine(Runtime,id))).FirstOrDefault();
+                    previous=eligible.OrderByDescending(id=>Directory.GetLastWriteTimeUtc(Path.Combine(Runtime,id))).FirstOrDefault();
                 string tmp=Path.Combine(Runtime,".history-"+Guid.NewGuid().ToString("N"));
                 try
                 {
@@ -178,7 +203,7 @@ static class Bundle
                     string dir=Path.Combine(Runtime,id);
                     try
                     {
-                        if (!OnlyCurrentEngine(engine) || !Complete(dir) || !SafeTree(dir)) continue;
+                        if (!OnlyCurrentEngine(engine) || !Complete(dir) || !SafeTree(dir) || Machine(dir)==0) continue;
                         // Rename first: an unsuccessful rename leaves the old
                         // runtime intact. Do not recursively delete a path that
                         // contains a reparse point or unknown directory name.

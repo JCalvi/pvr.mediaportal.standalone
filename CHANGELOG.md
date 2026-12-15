@@ -1,10 +1,13 @@
 # Changelog
 
-## 1.0.4 — x64 experiment (unreleased)
+## 1.0.4 — Native x64 engine
 
 - Compile the host, setup, bundle, rebuilt managed libraries, and all native DirectShow filters for x64.
 - Use the x64 native SQLite member from the same signed SHA-256-pinned package.
-- Preserve schema 61 and all user data; verify architecture, engine startup and backend protocol in CI. Physical tuner and cross-architecture upgrade testing required before any publication.
+- Preserve schema 61 and all user data; verify architecture, engine startup and backend protocol in CI. Both x64 preview builds passed CI, and the owner confirmed Kodi 21 works on physical hardware.
+
+- Remove recognised obsolete x86 runtime caches only after successful x64 startup; preserve previous x64 caches and all user data. Lock the exact x64 SQLite DLL hash and retire historical release workflows.
+- Use Node.js 24 artifact actions in release CI.
 
 ## 1.0.3 — Runtime housekeeping
 

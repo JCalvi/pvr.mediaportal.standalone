@@ -27,6 +27,16 @@ try:
     for target in (previous,obsolete):
         shutil.copytree(engine.parent,target)
     os.utime(obsolete,(time.time()-3600,time.time()-3600))
+    # Synthetic legacy cache: change only the PE machine field of a copy,
+    # never execute it. No x86 runtime is shipped or needed for this test.
+    legacy32=runtime/('C'*64)
+    shutil.copytree(engine.parent,legacy32)
+    legacy_exe=legacy32/'Engine'/'KodiTV.exe'
+    image=bytearray(legacy_exe.read_bytes())
+    pe=int.from_bytes(image[60:64],'little')
+    image[pe+4:pe+6]=(0x14c).to_bytes(2,'little')
+    legacy_exe.write_bytes(image)
+    (runtime/'.last-good').write_text(legacy32.name+'\n')
     unknown=runtime/'user-files'
     unknown.mkdir()
     (unknown/'keep.txt').write_text('do not delete')
@@ -35,17 +45,17 @@ try:
     custom=root/'mygraph.grf'
     custom.write_bytes(graph.read_bytes())
     subprocess.run([bundle,'--stage'],check=True,timeout=45)
-    assert previous.exists() and obsolete.exists(), 'Staging must not prune'
+    assert previous.exists() and obsolete.exists() and legacy32.exists(), 'Staging must not prune'
     # Start the old hash-named engine before simulating an add-on upgrade.
     oldhost=previous/'Engine'/'KodiTV.exe'
     assert subprocess.run([oldhost,'--addon-start'],timeout=155).returncode==65536+9596
     try:
         assert subprocess.run([bundle,'--start'],timeout=155).returncode==131072+9596
-        assert previous.exists() and obsolete.exists(), 'Active legacy engine must be retained'
+        assert previous.exists() and obsolete.exists() and legacy32.exists(), 'Active legacy engine must be retained'
     finally:
         subprocess.run([oldhost,'--stop'],timeout=40,check=True)
     start()
-    assert previous.exists() and not obsolete.exists() and unknown.exists()
+    assert previous.exists() and not obsolete.exists() and not legacy32.exists() and unknown.exists()
     assert (unknown/'keep.txt').read_text()=='do not delete'
     assert not graph.exists() and custom.exists()
     start()

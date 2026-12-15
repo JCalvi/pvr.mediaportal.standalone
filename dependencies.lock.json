@@ -34,9 +34,9 @@
   {
     "package": "sourcegear.sqlite3",
     "version": "3.55.0",
-    "member": "runtimes/win-x86/native/e_sqlite3.dll",
+    "member": "runtimes/win-x64/native/e_sqlite3.dll",
     "target": "e_sqlite3.dll",
     "package_sha256": "a07646438d251e0ca8530462518bb09a153a75b5a766002b1743ca46922ada77",
-    "sha256": "233c963163b97babb5a6524e4f3b922f1af0f85d0c8ba01819ee39bdbd52c560"
+    "sha256": "5b003f2bda18edbf84cec3c0a8deb2a1b3b7bd1a045937c77f6e698c8b705bb4"
   }
 ]

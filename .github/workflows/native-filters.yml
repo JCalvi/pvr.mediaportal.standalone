@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
-      - name: Compile the x86 engine filters from pinned source
+      - name: Compile the x64 engine filters from pinned source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

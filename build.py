@@ -1,4 +1,4 @@
-"""Build one Windows x64 add-on in a fresh checkout with user-supplied MP2 x86 inputs."""
+"""Build one Windows x64 add-on in a fresh checkout with user-supplied non-binary MP2 inputs."""
 import argparse
 import os
 from pathlib import Path
