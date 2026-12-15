@@ -56,6 +56,22 @@ try:
     raw.decode('utf-8-sig')
 except UnicodeDecodeError:
     header.write_text(raw.decode('cp1252').replace('\r\n','\n').replace('\r','\n'),encoding='utf-8')
+# The same ONE_WORD_HASH_KEYS convention is used by the Kodi client.
+def scalar_keys(name, changes):
+    path=out/'src/lib/live555'/name
+    raw=path.read_bytes()
+    for old,new,count in changes:
+        old,new=old.encode('ascii'),new.encode('ascii')
+        if raw.count(old)!=count: raise ValueError('Unexpected scalar key '+name+': '+repr(old))
+        raw=raw.replace(old,new)
+    path.write_bytes(raw)
+scalar_keys('groupsock/Groupsock.cpp', [["(char*)(long)sock","reinterpret_cast<char*>(static_cast<intptr_t>(sock))",5]])
+scalar_keys('groupsock/NetInterface.cpp', [["(char*)(long)(port.num())","reinterpret_cast<char*>(static_cast<uintptr_t>(port.num()))",2],["(char*)(long)(sock->port().num())","reinterpret_cast<char*>(static_cast<uintptr_t>(sock->port().num()))",1]])
+scalar_keys('liveMedia/RTPInterface.cpp', [["(char const*)(long)sockNum","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",2],["(char const*)(long)(sockNum)","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",1],["(char const*)(long)streamChannelId","reinterpret_cast<char const*>(static_cast<uintptr_t>(streamChannelId))",3]])
+scalar_keys('liveMedia/RTPSink.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
+scalar_keys('liveMedia/RTPSource.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
+scalar_keys('liveMedia/MediaSession.cpp', [["(char const*)key","reinterpret_cast<char const*>(static_cast<uintptr_t>(key))",2]])
+scalar_keys('liveMedia/MPEG2TransportStreamFramer.cpp', [["(char*)pid","reinterpret_cast<char*>(static_cast<uintptr_t>(pid))",2]])
 edit('addon.cpp',('#include "addon.h"','#include "addon.h"\nint StartLocalEngine();'),
      ('    /* Connect to ARGUS TV */','''    const int port = StartLocalEngine();
     if (!port) return ADDON_STATUS_UNKNOWN;

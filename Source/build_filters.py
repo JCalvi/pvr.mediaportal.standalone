@@ -145,6 +145,11 @@ def main():
     scalar_keys('LiveMedia555/liveMedia/RTPSink.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
     scalar_keys('LiveMedia555/liveMedia/RTPSource.cpp', [["long SSRC_long = (long)SSRC;","uintptr_t SSRC_long = static_cast<uintptr_t>(SSRC);",3]])
     scalar_keys('LiveMedia555/liveMedia/RTCP.cpp', [["(char*)(long)ssrc","reinterpret_cast<char*>(static_cast<uintptr_t>(ssrc))",3],["(void*)(long)curTimeCount","reinterpret_cast<void*>(static_cast<uintptr_t>(curTimeCount))",1]])
+    scalar_keys('LiveMedia555/groupsock/Groupsock.cpp', [["(char*)(long)sock","reinterpret_cast<char*>(static_cast<intptr_t>(sock))",5]])
+    scalar_keys('LiveMedia555/groupsock/NetInterface.cpp', [["(char*)(long)(port.num())","reinterpret_cast<char*>(static_cast<uintptr_t>(port.num()))",2],["(char*)(long)(sock->port().num())","reinterpret_cast<char*>(static_cast<uintptr_t>(sock->port().num()))",1]])
+    scalar_keys('LiveMedia555/liveMedia/RTPInterface.cpp', [["(char const*)(long)sockNum","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",2],["(char const*)(long)(sockNum)","reinterpret_cast<char const*>(static_cast<intptr_t>(sockNum))",1],["(char const*)(long)streamChannelId","reinterpret_cast<char const*>(static_cast<uintptr_t>(streamChannelId))",3]])
+    scalar_keys('LiveMedia555/liveMedia/RTSPServer.cpp', [["(char const*)socketNum","reinterpret_cast<char const*>(static_cast<intptr_t>(socketNum))",7]])
+    scalar_keys('StreamingServer/Source/TsMPEG2TransportStreamFramer.cpp', [["(char*)pid","reinterpret_cast<char*>(static_cast<uintptr_t>(pid))",2]])
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained
