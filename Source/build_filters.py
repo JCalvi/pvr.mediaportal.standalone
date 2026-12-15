@@ -137,6 +137,23 @@ def main():
             if data.count(old)!=1: raise ValueError('Unexpected native source '+rel+': '+repr(old))
             data=data.replace(old,new)
         path.write_bytes(data)
+    # The standalone native filters target modern Windows x64 only.
+    # Unicode and synchronous multimedia timer cancellation are guaranteed.
+    entry=filters/'baseclasses/dllentry.cpp'
+    raw=entry.read_bytes()
+    start=raw.index(b'                g_amPlatform = VER_PLATFORM_WIN32_WINDOWS;')
+    end=raw.index(b'\n    \t}',start) if b'\n    \t}' in raw[start:] else -1
+    # Replace only the old platform detection block, not DLL initialization.
+    end=raw.index(b'DbgLog((LOG_ERROR, 1, TEXT("Failed to get the OS platform, assuming Win95")));',start)
+    end=raw.index(b'}',end)+1
+    raw=raw[:start]+b'                g_amPlatform = VER_PLATFORM_WIN32_NT;\n                g_osInfo.dwOSVersionInfoSize = sizeof(g_osInfo);\n                g_osInfo.dwPlatformId = VER_PLATFORM_WIN32_NT;'+raw[end:]
+    entry.write_bytes(raw)
+    timer=filters/'baseclasses/wxutil.cpp'
+    raw=timer.read_bytes()
+    start=raw.index(b'bool TimeKillSynchronousFlagAvailable( void )')
+    end=raw.index(b'\n}',start)+2
+    raw=raw[:start]+b'bool TimeKillSynchronousFlagAvailable( void )\n{\n    return true;\n}'+raw[end:]
+    timer.write_bytes(raw)
     # Keep filename lengths and queue statistics pointer-sized on x64.
     for writer in ('FileWriterThreaded','MultiFileWriter'):
         native_edit('TsWriter/source/'+writer+'.cpp',
