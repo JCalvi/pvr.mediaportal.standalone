@@ -124,6 +124,17 @@ namespace TvLibrary.Interfaces.Integration
             dest.mkdir(parents=True)
             extra += generate_resources(proj,dest)
         print('Rebuilding',name,flush=True)
+        if name=='SetupControls.dll':
+            # Remove the obsolete DataGrid helper only when no retained source
+            # references any of its public types. Fail closed on new consumers.
+            obsolete=[p for p in sources if p.name=='DataGridBooleanNoNull.cs']
+            if len(obsolete)!=1: raise RuntimeError('Unexpected legacy DataGrid source list')
+            import re
+            symbols=r'\b(FormattableTextBoxColumn|FormattableBooleanColumn|DataGridFormatCellEventArgs|BoolValueChangedEventArgs)\b'
+            consumers=[p for p in work.rglob('*.cs') if p.name!='DataGridBooleanNoNull.cs'
+                       and re.search(symbols,p.read_text(encoding='utf-8-sig',errors='replace'))]
+            if consumers: raise RuntimeError('Legacy DataGrid consumers: '+str(consumers))
+            sources=[p for p in sources if p not in obsolete]
         compile_cs(name,sources,refs,framework,extra)
         if name=='TvControl.dll' and os.environ.get('GITHUB_ACTIONS')=='true':
             compile_cs('PipeSelfTest.exe',[fake,here/'PipeSelfTest.cs'],'TvControl.dll TvLibrary.Interfaces.dll','')
