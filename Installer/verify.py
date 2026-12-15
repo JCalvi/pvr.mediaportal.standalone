@@ -65,7 +65,9 @@ def check_discontinued_tuners():
     forbidden={'tvcardanalog','analogsubchannel','analogscanning','tvcardhdpvr',
                'hdpvrchannel','tvcarddvbip','tvcarddvbipbuiltin','tvcarddvbipelecard',
                'dvbipscanning','cardanalog','carddvbip','formanalogtuningdetail',
-               'formdvbiptuningdetail','thirdpartychecks','tunerdri'}
+               'formdvbiptuningdetail','thirdpartychecks','tunerdri',
+               'radiowebstreamcard','formwebstreamtuningdetail','searchshoutcast',
+               'rtspstreaming','rtspstream'}
     for path in sorted(engine.rglob('*.dll')):
         image=dnfile.dnPE(str(path))
         try:
@@ -90,6 +92,9 @@ from verify_dependencies import verify
 verify(engine,root/'dependency-notices')
 check_database_dependencies()
 check_discontinued_tuners()
+for path in engine.rglob('*'):
+    require(path.name.lower() not in ('streamingserver.dll','livemedia555.dll','live555.dll'),
+            'Legacy streaming binary: '+str(path))
 # Ensure the shipped controller and service cannot activate the old remoting
 # transport. The framework still contains historical types; check actual metadata.
 for name in ('TvControl.dll','TvService.dll','MPStandalone.dll','MPStandalone.Setup.dll'):
@@ -131,7 +136,9 @@ for path in engine.rglob('*.dll'):
         finally: image.close()
 print('Verified modern .NET 10 target framework in rebuilt managed assemblies')
 check_control('MPStandalone.Setup.dll',[6,4,0])
-check_control('TvService.dll',[8,58,2])
+# RTSP URL methods GetStreamingUrl and GetRecordingUrl no longer forward
+# to a slave controller. All remaining assignments must still target loopback.
+check_control('TvService.dll',[8,56,2])
 check_control('MPStandalone.dll',[0,3,0])
 for line in (root/'runtime.sha256').read_text().splitlines():
     digest,_,rel=line.split()
