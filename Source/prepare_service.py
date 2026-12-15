@@ -44,6 +44,18 @@ def prepare(repo, out):
     detector='\n'.join(line for line in detector.splitlines() if not line.startswith(('using UPnP.', 'using TvLibrary.Implementations.Dri;', 'using TvLibrary.Implementations.Analog;')) and
         not any(call in line for call in ('_knownUpnpDevices.Clear()', '_upnpAgent.Close()', '_upnpControlPoint.Close()')))
     if 'upnp' in detector.lower() or 'SSDP' in detector: raise ValueError('Unexpected network tuner reference')
+    # Remove the synthetic internet-radio tuner from discovery and disposal.
+    for old in (
+        'using TvLibrary.Implementations.RadioWebStream;\n',
+        '    private RadioWebStreamCard _rwsTuner = new RadioWebStreamCard();    // Always one RWS "tuner".\n',
+        '      _deviceEventListener.OnDeviceAdded(_rwsTuner);\n',
+        '        _knownBdaWdmDevices.Add(_rwsTuner.DevicePath);\n',
+        '      if (_rwsTuner != null)\n      {\n        _rwsTuner.Dispose();\n        _rwsTuner = null;\n      }\n',
+    ):
+        if detector.count(old)!=1: raise ValueError('Unexpected internet radio detector source: '+old)
+        detector=detector.replace(old,'')
+    if '_rwsTuner' in detector or 'RadioWebStreamCard' in detector:
+        raise ValueError('Internet radio detector reference remains')
     # Only digital broadcast tuners. Keep the legacy B2C2 DVB-S device.
     for method in ('DetectSupportedAmKsCrossbarDevices','DetectSupportedAmKsTvTunerDevices'):
         call='        '+method+'(ref previouslyKnownDevices, ref _knownBdaWdmDevices);'

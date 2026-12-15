@@ -22,9 +22,8 @@ def build_tuning(repo, destination):
                 raise ValueError('Unexpected tuning resource: ' + name)
             if '..' in PurePosixPath(name).parts or '\\' in name or ':' in name:
                 raise ValueError('Invalid tuning resource: ' + name)
-            # Built-in IPTV is discontinued. Keep broadcast definitions and
-            # radio web-stream playlists; never modify a user's existing files.
-            if name.startswith('TuningParameters/dvbip/'):
+            # Built-in IPTV and internet radio are discontinued. Preserve broadcast definitions.
+            if name.startswith(('TuningParameters/dvbip/','TuningParameters/webstreams/')):
                 continue
             entry = zipfile.ZipInfo(name)
             entry.compress_type = zipfile.ZIP_DEFLATED
