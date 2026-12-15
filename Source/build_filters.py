@@ -16,9 +16,11 @@ PROJECTS = [
     'baseclasses/BaseClasses.vcxproj',
     'DvbCoreUtils/DvbCoreUtils.vcxproj',
     'TsWriter/MPTSWriter.vcxproj',
+    'TsReader/TsReader.vcxproj',
 ]
 OUTPUTS = [
     'TsWriter/bin/Release/TsWriter.ax',
+    'TsReader/bin/Release/TsReader.ax',
 ]
 
 def run(*args, cwd=None):
@@ -72,6 +74,59 @@ def main():
     if text.count(old)!=1: raise ValueError('Unexpected TsWriter log path')
     text=text.replace(old,r'%s\\MPStandalone\\Log\\TsWriter.%s').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
     writer.write_bytes(text.encode('latin-1'))
+    reader=filters/'TsReader/source/TsReader.cpp'
+    text=reader.read_bytes().decode('latin-1')
+    start=text.index('void LogPath(TCHAR* dest, TCHAR* name)')
+    end=text.index('void LogRotate()',start)
+    text=text[:start]+r'''void LogPath(TCHAR* dest, TCHAR* name)
+{
+  TCHAR folder[MAX_PATH] = {};
+  SHGetSpecialFolderPath(NULL,folder,CSIDL_LOCAL_APPDATA,FALSE);
+  _stprintf_s(dest, MAX_PATH, _T("%s\\MPStandalone\\Log\\TsReader.%s"), folder, name);
+}
+
+'''+text[end:]
+    # Reject legacy RTSP URLs and .tsp redirect files before opening any reader.
+    start=text.index('  if ((length > 5) && (_strcmpi(&url[length-4], ".tsp") == 0))')
+    end=text.index('  else\n  {\n    if ((length > 2)',start) if '  else\n  {\n    if ((length > 2)' in text[start:] else text.index('  else\r\n  {\r\n    if ((length > 2)',start)
+    text=text[:start]+'''  if ((length >= 4 && _strcmpi(&url[length-4], ".tsp") == 0) ||
+      _strnicmp(url, "rtsp://", 7) == 0)
+    return E_NOTIMPL;
+'''+text[end+6:]
+    # Remove RTSP-only branches without altering the local/UNC file branches.
+    crlf = '\r\n' in text
+    text=text.replace('\r\n','\n')
+    def remove_block(source, marker):
+        start=source.index(marker)
+        opening=source.index('{',start)
+        depth=1
+        end=opening+1
+        while depth:
+            if source[end]=='{': depth+=1
+            elif source[end]=='}': depth-=1
+            end+=1
+        return source[:start]+source[end:]
+    a=text.index('    keyValue = m_rtspClient.m_regRtspGenericTimeout;')
+    b=text.index('    RegCloseKey(key);',a)
+    text=text[:a]+text[b:]
+    for marker in ('  else //RTSP', '\t//are we using RTSP or local file',
+                   '  //are we using rtsp?', '      //are we using rtsp?',
+                   '  else\n  {\n    //yes, we\'re playing a RTSP stream',
+                   '      else\n      {\n        // we are not playing a local file',
+                   'void CTsReaderFilter::PauseRtspStreaming()'):
+        text=remove_block(text,marker)
+    for line in ('  m_rtspClient(m_buffer),','  m_rtspClient.Stop();','  long Old_rtspDuration = -1 ;'):
+        if text.count(line)!=1: raise ValueError('Unexpected TsReader RTSP member: '+line)
+        text=text.replace(line,'')
+    if 'm_rtspClient' in text: raise ValueError('Remaining TsReader RTSP client use')
+    if crlf: text=text.replace('\n','\r\n')
+    header=filters/'TsReader/source/TsReader.h'
+    raw=header.read_bytes()
+    for line in (b'#include "rtspclient.h"',b'  CRTSPClient     m_rtspClient;',b'  void            PauseRtspStreaming();'):
+        if raw.count(line)!=1: raise ValueError('Unexpected TsReader header')
+        raw=raw.replace(line,b'')
+    header.write_bytes(raw)
+    reader.write_bytes(text.encode('latin-1'))
     # Fix actual x64 diagnostics and arithmetic; retain pinned source headers
     # and original encodings. Exact anchors guard against upstream drift.
     def native_edit(rel, *changes):
@@ -134,11 +189,16 @@ def main():
     native_edit('TsWriter/source/BaseScteParser.cpp',
                 ('return m_mServices.size();', 'return m_mServices.size() > MAXLONG ? MAXLONG : static_cast<int>(m_mServices.size());'),
                 ('sourceId = m_mServices.size() + 1;', 'if (m_mServices.size() >= MAXLONG) { LogDebug("BaseScteParser: service ID capacity exceeded"); return; }\n    sourceId = static_cast<int>(m_mServices.size() + 1);'))
+    native_edit('TsReader/source/DeMultiplexer.cpp',
+                ('count = m_pids.TeletextInfo.size();', 'if (m_pids.TeletextInfo.size() > MAXLONG) { count = 0; return false; }\n    count = static_cast<__int32>(m_pids.TeletextInfo.size());'))
     native_edit('TsWriter/source/TsWriter.cpp',
                 ('[%x] [%x] - %s', '[%p] [%x] - %s'),
                 ('(unsigned int)instanceID,', 'static_cast<void*>(instanceID),'))
     native_edit('TsWriter/source/MHWDecoder.cpp',
                 ('got:prog.id:%lu', 'got:prog.id:%llu'))
+    native_edit('TsReader/source/TsReader.cpp',
+                ('FilterGraph %08x pid %08x', 'FilterGraph %p pid %08x'),
+                ('(DWORD_PTR) pUnkGraph,', 'static_cast<void*>(pUnkGraph),'))
     # _beginthread returns a pointer-sized token, not a DWORD. It owns its
     # handle; do not use the temporary return token as an owned HANDLE.
     # ONE_WORD_HASH_KEYS stores scalar IDs as pointer-sized opaque keys.
@@ -177,6 +237,20 @@ def main():
     # Remove only the stale package existence check. The actual compile/link
     # still fails normally if a required header or library is absent.
     import re
+    # TsReader is direct-file only. Remove the actual client translation unit,
+    # project reference, linker dependencies and include search paths.
+    reader_project=filters/'TsReader/TsReader.vcxproj'
+    project_text=reader_project.read_text(encoding='utf-8-sig')
+    project_text,n=re.subn(r'(?m)^[ \t]*<Cl(?:Compile|Include) Include="source\\RTSP[^"]+" />\n','',project_text)
+    if n!=4: raise ValueError('Unexpected TsReader RTSP project items')
+    project_text,n=re.subn(r'(?m)^[ \t]*<Cl(?:Compile|Include) Include="source\\MemorySink\.(?:cpp|h)" />\n','',project_text)
+    if n!=2: raise ValueError('Unexpected TsReader memory sink project items')
+    project_text,n=re.subn(r'(?ms)^[ \t]*<ProjectReference Include="[^"]*LiveMedia555[^"]*">.*?</ProjectReference>\n','',project_text)
+    if n!=1: raise ValueError('Unexpected TsReader Live555 project reference')
+    project_text=re.sub(r'[^;<>]*LiveMedia555[^;<>]*;', '', project_text, flags=re.I)
+    if re.search('livemedia555|RTSPClient',project_text,re.I):
+        raise ValueError('Remaining TsReader Live555 project dependency')
+    reader_project.write_text(project_text,encoding='utf-8-sig')
     for rel in PROJECTS:
         project = filters/rel
         text = project.read_text(encoding='utf-8-sig')
