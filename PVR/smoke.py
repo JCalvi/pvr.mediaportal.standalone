@@ -9,10 +9,10 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.5'
+assert version=='1.0.6'
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
-host=engine/'KodiTV.exe'
-bundle=folder/'KodiTV.Bundle.exe'
+host=engine/'MPStandalone.exe'
+bundle=folder/'MPStandalone.Bundle.exe'
 def start():
     now=time.monotonic()
     rc=subprocess.run([bundle,'--start'],timeout=155).returncode
@@ -25,6 +25,16 @@ try:
     assert not (engine/'Tuning.zip').exists() and not (engine/'Empty.tve3').exists()
     assert not (engine.parent/'Settings.config').exists()
     assert not (root/'MP2TVE_3.s3db').exists()
+    dll=engine/'TsWriter.ax'
+    original_dll=dll.read_bytes()
+    dll.unlink()
+    subprocess.run([bundle,'--stage'],check=True,timeout=45)
+    assert dll.read_bytes()==original_dll
+    damaged=bytearray(original_dll)
+    damaged[-1]^=1
+    dll.write_bytes(damaged)
+    subprocess.run([bundle,'--stage'],check=True,timeout=45)
+    assert dll.read_bytes()==original_dll
     subprocess.run([host,'--check'],timeout=45,check=True)
     with zipfile.ZipFile(folder/'runtime.dat') as payload:
         with zipfile.ZipFile(io.BytesIO(payload.read('Engine/Tuning.zip'))) as tuning:
@@ -41,7 +51,15 @@ try:
     custom_bytes=custom_tuning.read_bytes()+b'\n'
     custom_tuning.write_bytes(custom_bytes)
     (root/'.tuning-v1').write_text('1')
+    (root/'.profile-package').write_text('previous package')
     subprocess.run([host,'--check'],timeout=45,check=True)
+    import sqlite3
+    backups=list((root/'Backups').glob('BeforeUpdate-*.s3db'))
+    assert len(backups)==1
+    with sqlite3.connect(backups[0]) as db:
+        assert db.execute('pragma integrity_check').fetchone()==('ok',)
+    subprocess.run([host,'--check'],timeout=45,check=True)
+    assert len(list((root/'Backups').glob('BeforeUpdate-*.s3db')))==1
     assert missing.read_bytes()==original and (root/'xmltv/xmltv.dtd').is_file()
     assert custom_tuning.read_bytes()==custom_bytes
     assert not (root/'.tuning-v1').exists()
@@ -60,7 +78,7 @@ try:
     # never execute it. No x86 runtime is shipped or needed for this test.
     legacy32=runtime/('C'*64)
     shutil.copytree(engine.parent,legacy32)
-    legacy_exe=legacy32/'Engine'/'KodiTV.exe'
+    legacy_exe=legacy32/'Engine'/'MPStandalone.exe'
     image=bytearray(legacy_exe.read_bytes())
     pe=int.from_bytes(image[60:64],'little')
     image[pe+4:pe+6]=(0x14c).to_bytes(2,'little')
@@ -76,7 +94,7 @@ try:
     subprocess.run([bundle,'--stage'],check=True,timeout=45)
     assert previous.exists() and obsolete.exists() and legacy32.exists(), 'Staging must not prune'
     # Start the old hash-named engine before simulating an add-on upgrade.
-    oldhost=previous/'Engine'/'KodiTV.exe'
+    oldhost=previous/'Engine'/'MPStandalone.exe'
     assert subprocess.run([oldhost,'--addon-start'],timeout=155).returncode==65536+9596
     try:
         assert subprocess.run([bundle,'--start'],timeout=155).returncode==131072+9596
@@ -96,16 +114,16 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.6')
+    (upgrade/'runtime.version').write_text('1.0.7')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.6').exists()
+    assert previous.exists() and (runtime/'1.0.7').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
     ps=Path(os.environ['WINDIR'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
     probe="""$ErrorActionPreference='Stop'
 if (![Environment]::Is64BitProcess) { throw 'Expected x64 PowerShell' }
-$a=[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'KodiTV.Bundle.exe'))
+$a=[Reflection.Assembly]::LoadFrom((Join-Path $pwd 'MPStandalone.Bundle.exe'))
 $m=$a.GetType('Bundle').GetMethod('SetupDirectory', [System.Reflection.BindingFlags]'NonPublic,Static')
 $d=$m.Invoke($null,$null)
 if ($d -ne $env:EXPECTED_ENGINE) { throw ('Wrong SetupTv directory '+$d) }
@@ -116,7 +134,7 @@ Write-Host 'SetupTv matched the active runtime across upgrade'
                        env=dict(os.environ,EXPECTED_ENGINE=str(engine)),check=True,timeout=20)
     # Check the sockets owned by the engine, including any extra TCP listeners.
     check="""$ErrorActionPreference='Stop'
-$p=Get-Process -Name KodiTV | Where-Object { $_.Path -eq $env:EXPECTED_HOST }
+$p=Get-Process -Name MPStandalone | Where-Object { $_.Path -eq $env:EXPECTED_HOST }
 if (@($p).Count -ne 1) { throw 'Expected one engine' }
 $udp=@(Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $p.Id })
 Write-Host ('KodiTV UDP endpoint count '+$udp.Count)
@@ -142,7 +160,7 @@ if (9596 -notin $listeners.LocalPort -or 31456 -notin $listeners.LocalPort) { th
                 if not answer or (command.startswith('PVRclient') and not answer.startswith('Protocol-Accept:')):
                     raise RuntimeError('Invalid TVServerKodi response')
     # Check both the host and the setup process in the disposable test profile.
-    ui=subprocess.Popen([engine/'SetupTv.exe','--from-addon'],cwd=engine)
+    ui=subprocess.Popen([engine/'MPStandalone.Setup.exe','--from-addon'],cwd=engine)
     try:
         time.sleep(4)
         if ui.poll() is not None: raise RuntimeError('Configuration exited early')
@@ -161,7 +179,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
         ui.wait(timeout=10)
     subprocess.run([host,'--stop'],timeout=40,check=True)
     start()
-    assert previous.exists() and not (runtime/'1.0.6').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.7').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'
@@ -170,7 +188,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
     start()
     assert graph.exists(), 'Verbose mode must retain graph diagnostics'
 except Exception:
-    for name in ['KodiTV','Bundle']:
+    for name in ['MPStandalone','MPStandalone.Bundle']:
         log=root/'Log'/(name+'.log')
         if log.exists(): print(log.read_text(encoding='utf-8',errors='replace')[-3500:])
     raise

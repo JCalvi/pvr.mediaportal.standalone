@@ -1,2 +1,2 @@
 @echo off
-start "" "%~dp0KodiTV.Bundle.exe" --setup
+start "" "%~dp0MPStandalone.Bundle.exe" --setup

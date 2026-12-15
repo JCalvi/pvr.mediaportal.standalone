@@ -36,7 +36,7 @@ namespace KodiTV
 
         static void EnsureIdle()
         {
-            foreach (string name in new[] { "MP2-Server", "TvService", "SetupTv" })
+            foreach (string name in new[] { "MP2-Server", "TvService", "SetupTv", "MPStandalone.Setup" })
                 foreach (var process in Process.GetProcessesByName(name))
                     using (process)
                         if (setup == null || process.Id != setup.Id)
@@ -223,6 +223,10 @@ namespace KodiTV
                     int visible = Convert.ToInt32(command.ExecuteScalar());
                     if (visible == 0) Report("No visible TV channels yet. Scan in Standalone TV Configuration.");
                     Report("Schema 61 verified. Visible TV channels: " + visible);
+                    string revision=File.ReadAllText(Path.Combine(Engine,"..",".payload-sha256")).Trim();
+                    string profileRevision=Path.Combine(Paths.Root,".profile-package");
+                    bool changed=!File.Exists(profileRevision) || File.ReadAllText(profileRevision).Trim()!=revision;
+                    if (!first && changed) Backup.ForUpdate(db);
                     if (setup != null) Backup.ForSetup(db);
                     using (var tx = db.BeginTransaction())
                     {
@@ -258,6 +262,7 @@ namespace KodiTV
                         tx.Commit();
                         if (File.Exists(pending)) File.Delete(pending);
                         Report("Local database master: 127.0.0.1");
+                        if (changed) File.WriteAllText(profileRevision,revision);
                     }
                 }
             }
@@ -324,7 +329,7 @@ namespace KodiTV
             // Avoid creating a second PVR user. Disconnecting a PVR client
             // runs StopTimeshift under the shared plugin command mutex.
             TvControl.RemoteControl.HostName = "127.0.0.1";
-            Report("MediaPortal PVR Standalone 1.0.5 x64. TV control host: " + TvControl.RemoteControl.HostName);
+            Report("MediaPortal PVR Standalone 1.0.6 x64. TV control host: " + TvControl.RemoteControl.HostName);
             bool listening = false;
             for (int i = 0; i < 50 && worker.IsAlive; i++)
             {
@@ -338,7 +343,7 @@ namespace KodiTV
                 if (listening) break;
                 Thread.Sleep(200);
             }
-            if (!listening) throw new IOException("No listener on port " + pluginPort + ". Check PluginManager entries in KodiTV.log.");
+            if (!listening) throw new IOException("No listener on port " + pluginPort + ". Check PluginManager entries in MPStandalone.log.");
             PruneGeneratedGraphs();
             Report("TVServerKodi listening on 127.0.0.1:" + pluginPort);
             Report(hidden ? "READY" : "READY. Close Kodi then press Enter to stop.");
@@ -378,7 +383,7 @@ namespace KodiTV
                         if (port < 1 || port > 65535) return 1;
                         using (var current = Process.GetProcessById(view.ReadInt32(0)))
                         {
-                            if (!String.Equals(current.MainModule.FileName,Path.Combine(Engine,"KodiTV.exe"),StringComparison.OrdinalIgnoreCase))
+                            if (!String.Equals(current.MainModule.FileName,Path.Combine(Engine,"MPStandalone.exe"),StringComparison.OrdinalIgnoreCase))
                             {
                                 Report("Reusing an earlier engine until Kodi exits: " + current.MainModule.FileName);
                                 return 131072 + port;
@@ -397,7 +402,7 @@ namespace KodiTV
                 try
                 {
                     setup = Process.GetProcessById(pid);
-                    if (!String.Equals(setup.MainModule.FileName,Path.Combine(Engine,"SetupTv.exe"),StringComparison.OrdinalIgnoreCase)) return 5;
+                    if (!String.Equals(setup.MainModule.FileName,Path.Combine(Engine,"MPStandalone.Setup.exe"),StringComparison.OrdinalIgnoreCase)) return 5;
                     string prefix = @"Local\MPStandalone.Setup." + pid;
                     setupReady = EventWaitHandle.OpenExisting(prefix+".Ready");
                     setupStop = EventWaitHandle.OpenExisting(prefix+".Stop");

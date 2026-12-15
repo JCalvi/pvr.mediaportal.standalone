@@ -33,7 +33,7 @@ for path in (root/'templates').iterdir():
 
 def compile_cs(output, sources, references, framework, extra=()):
     flags=['-nologo','-platform:x64','-optimize+','-define:TRACE','-out:'+output]
-    if output in ('KodiTV.exe', 'SetupTv.exe'): flags.append('-win32manifest:'+str(root/'Source/Filters.manifest'))
+    if output in ('MPStandalone.exe', 'MPStandalone.Setup.exe'): flags.append('-win32manifest:'+str(root/'Source/Filters.manifest'))
     if output.endswith('.dll'): flags.append('-target:library')
     framework='System System.Core System.Configuration '+framework
     if args.framework:
@@ -73,9 +73,9 @@ with tempfile.TemporaryDirectory() as tmp:
     sources,resources=xmltv(args.mp1_source.resolve(),args.mp2_server.resolve(),folder)
     compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll PowerScheduler.Interfaces.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression System.IO.Compression.FileSystem",resources)
 compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','')
-compile_cs('KodiTV.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.ServiceProcess System.IO.Compression')
+compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.ServiceProcess System.IO.Compression')
 
-compile_cs('KodiTV.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
+compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
 from prepare_setup import prepare_setup
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_setup(args.mp1_source.resolve(),args.mp2_server.resolve(),Path(tmp)/'setup')
-    compile_cs('SetupTv.exe',sources+[root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll Common.Utils.dll DirectShowLib.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll',
+    compile_cs('MPStandalone.Setup.exe',sources+[root/'Source/Backup.cs'],shared+' TvService.exe KodiTV.Integration.Local.dll System.Data.SQLite.dll Common.Utils.dll DirectShowLib.dll PluginBase.dll SetupControls.dll TvBusinessLayer.dll TvLibrary.Utils.dll TVLibrary.dll',
         'System.Data System.Xml System.ServiceProcess System.Management System.Runtime.Remoting System.Windows.Forms System.Drawing System.Web System.Web.Services System.Deployment',
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # All managed engine code is rebuilt; redirect any third-party strong-name
 # references to the actual NuGet assembly identity, not the package version.
 import re
-config=(root/'templates/KodiTV.exe.config').read_text()
+config=(root/'templates/MPStandalone.exe.config').read_text()
 for name in ('log4net','System.Data.SQLite'):
     env=dict(os.environ, MP_ASSEMBLY=str(engine/(name+'.dll')))
     identity=subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',
@@ -103,7 +103,7 @@ for name in ('log4net','System.Data.SQLite'):
     if token:
         binding=f'<dependentAssembly><assemblyIdentity name="{name}" publicKeyToken="{token}" culture="neutral" /><bindingRedirect oldVersion="0.0.0.0-{version}" newVersion="{version}" /></dependentAssembly>'
         config=config.replace('</assemblyBinding>',binding+'\n    </assemblyBinding>')
-(engine/'KodiTV.exe.config').write_text(config)
+(engine/'MPStandalone.exe.config').write_text(config)
 start=config.index('<system.runtime.remoting>')
 end=config.index('</system.runtime.remoting>')+len('</system.runtime.remoting>')
-(engine/'SetupTv.exe.config').write_text(config[:start]+config[end:])
+(engine/'MPStandalone.Setup.exe.config').write_text(config[:start]+config[end:])

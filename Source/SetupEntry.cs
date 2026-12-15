@@ -71,13 +71,13 @@ namespace SetupTv
                 {
                     try
                     {
-                        if (args.Length==1 && args[0]=="--from-addon" && Process.GetProcessesByName("KodiTV").Length!=0)
+                        if (args.Length==1 && args[0]=="--from-addon" && (Process.GetProcessesByName("MPStandalone").Length!=0 || Process.GetProcessesByName("KodiTV").Length!=0))
                         {
                             using (var state=System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\MPStandalone.v1.Engine"))
                             using (var view=state.CreateViewAccessor())
                             using (var active=Process.GetProcessById(view.ReadInt32(0)))
                             {
-                                if (!String.Equals(active.MainModule.FileName,Path.Combine(engine,"KodiTV.exe"),StringComparison.OrdinalIgnoreCase))
+                                if (!String.Equals(active.MainModule.FileName,Path.Combine(engine,"MPStandalone.exe"),StringComparison.OrdinalIgnoreCase))
                                     {
                                     FileLog.Write("Setup", "Engine mismatch: active=" + active.MainModule.FileName + " setup=" + engine, null);
                                     throw new IOException("The running engine differs from this configuration tool. Reopen Configure standalone TV from Kodi's client-specific settings.");
@@ -94,28 +94,28 @@ namespace SetupTv
                                 return;
                             }
                         }
-                        foreach (string name in new [] {"Kodi", "KodiTV", "MP2-Server", "TvService"})
+                        foreach (string name in new [] {"Kodi", "MPStandalone", "KodiTV", "MP2-Server", "TvService"})
                             if (Process.GetProcessesByName(name).Length != 0)
                                 throw new InvalidOperationException("Close " + name + " before opening Standalone TV Configuration.");
-                        ServiceHelper.Engine = Process.Start(new ProcessStartInfo(Path.Combine(engine,"KodiTV.exe"),"--configure "+pid)
+                        ServiceHelper.Engine = Process.Start(new ProcessStartInfo(Path.Combine(engine,"MPStandalone.exe"),"--configure "+pid)
                             { UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=engine });
                         var elapsed = Stopwatch.StartNew();
                         while (!ready.WaitOne(200))
                             if (ServiceHelper.IsStopped || elapsed.Elapsed.TotalSeconds > 110)
-                                throw new IOException("The temporary engine failed to start. Check KodiTV.log.");
+                                throw new IOException("The temporary engine failed to start. Check MPStandalone.log.");
                         OpenSettings();
                     }
                     catch (Exception ex)
                     {
                         FileLog.Write("Setup", "Configuration failed", ex);
-                        MessageBox.Show(ex.Message + Environment.NewLine + Path.Combine(Paths.Root,@"Log\SetupTv.log"),"Standalone TV Configuration");
+                        MessageBox.Show(ex.Message + Environment.NewLine + Path.Combine(Paths.Root,@"Log\MPStandalone.Setup.log"),"Standalone TV Configuration");
                     }
                     finally
                     {
                         stop.Set();
                         if (ServiceHelper.Engine != null)
                         {
-                            if (!ServiceHelper.Engine.WaitForExit(5000)) MessageBox.Show("KodiTV is still running. It will finish active recordings before closing. See KodiTV.log.");
+                            if (!ServiceHelper.Engine.WaitForExit(5000)) MessageBox.Show("KodiTV is still running. It will finish active recordings before closing. See MPStandalone.log.");
                             ServiceHelper.Engine.Dispose();
                         }
                         guard.ReleaseMutex();

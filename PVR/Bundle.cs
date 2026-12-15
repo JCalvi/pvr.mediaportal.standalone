@@ -21,12 +21,28 @@ static class Bundle
         return VersionName(id) || Regex.IsMatch(id ?? "", @"^(?:\d{1,6}\.\d{1,6}\.\d{1,6}-)?[0-9A-Fa-f]{64}$");
     }
     static bool IsLink(string path) { return (File.GetAttributes(path) & FileAttributes.ReparsePoint)!=0; }
+    // Recognize an older active engine solely to let it finish recordings.
+    static string HostFile(string engine)
+    {
+        string current=Path.Combine(engine,"MPStandalone.exe");
+        return File.Exists(current) ? current : Path.Combine(engine,"KodiTV.exe");
+    }
+    static string SetupFile(string engine)
+    {
+        string current=Path.Combine(engine,"MPStandalone.Setup.exe");
+        return File.Exists(current) ? current : Path.Combine(engine,"SetupTv.exe");
+    }
+    static Process[] EngineProcesses()
+    {
+        return new[]{"MPStandalone","MPStandalone.Setup","KodiTV","SetupTv"}
+            .SelectMany(name=>Process.GetProcessesByName(name)).ToArray();
+    }
     static bool Complete(string dir)
     {
         return Directory.Exists(dir) && !IsLink(dir) &&
             Directory.Exists(Path.Combine(dir,"Engine")) && !IsLink(Path.Combine(dir,"Engine")) &&
-            File.Exists(Path.Combine(dir,"Engine","KodiTV.exe")) &&
-            File.Exists(Path.Combine(dir,"Engine","SetupTv.exe")) &&
+            File.Exists(HostFile(Path.Combine(dir,"Engine"))) &&
+            File.Exists(SetupFile(Path.Combine(dir,"Engine"))) &&
             ((File.Exists(Path.Combine(dir,".package-path")) && File.Exists(Path.Combine(dir,".payload-sha256"))) ||
              (File.Exists(Path.Combine(dir,"Settings.config")) && File.Exists(Path.Combine(dir,"Engine","Empty.tve3"))));
     }
@@ -88,6 +104,86 @@ static class Bundle
             }
         }
     }
+    static bool IdentityMatches(string dir,string hash)
+    {
+        string marker=Path.Combine(dir,".payload-sha256");
+        return Directory.Exists(dir) && !IsLink(dir) && File.Exists(marker) &&
+            !IsLink(marker) && Same(File.ReadAllText(marker).Trim(),hash);
+    }
+    static bool VerifyEngine(string zip,string dir)
+    {
+        try
+        {
+            if (!Complete(dir) || !SafeTree(dir)) return false;
+            using (var archive=ZipFile.OpenRead(zip))
+            using (var hash=SHA256.Create())
+            {
+                var expected=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in archive.Entries)
+                {
+                    string name=entry.FullName;
+                    if (InitializationEntry(name) || name.EndsWith("/")) continue;
+                    string path=Path.GetFullPath(Path.Combine(dir,name.Replace('/','\\')));
+                    if (!path.StartsWith(dir+"\\Engine\\",StringComparison.OrdinalIgnoreCase) ||
+                        !expected.Add(path) || !File.Exists(path) || new FileInfo(path).Length!=entry.Length) return false;
+                    byte[] a,b;
+                    using (var source=entry.Open()) a=hash.ComputeHash(source);
+                    using (var source=File.OpenRead(path)) b=hash.ComputeHash(source);
+                    if (!a.SequenceEqual(b)) return false;
+                }
+                foreach (string path in Directory.GetFiles(Path.Combine(dir,"Engine"),"*",SearchOption.AllDirectories))
+                    if (!expected.Contains(path) &&
+                        new[]{".dll",".exe",".ax",".config"}.Contains(Path.GetExtension(path).ToLowerInvariant())) return false;
+                return true;
+            }
+        }
+        catch (Exception) { return false; }
+    }
+    static void RepairEngine(string zip,string dest,string hash)
+    {
+        using (var gate=new Mutex(false,@"Local\KodiTV.v1.control"))
+        {
+            bool held=false;
+            try
+            {
+                try { held=gate.WaitOne(3000); }
+                catch (AbandonedMutexException) { held=true; }
+                if (!held) throw new IOException("Runtime repair deferred: close TV Configuration and Kodi.");
+                var processes=EngineProcesses();
+                try
+                {
+                    foreach (var process in processes)
+                    {
+                        if (process.HasExited) continue;
+                        if (process.MainModule.FileName.StartsWith(dest+"\\",StringComparison.OrdinalIgnoreCase))
+                            throw new IOException("Runtime repair deferred: this engine or configuration is still running.");
+                    }
+                }
+                finally { foreach (var process in processes) process.Dispose(); }
+                if (!IdentityMatches(dest,hash) || !SafeTree(dest))
+                    throw new IOException("Cannot repair an unrecognised or linked runtime directory.");
+                string replacement=Path.Combine(Runtime,".stage-"+Guid.NewGuid().ToString("N"));
+                string damaged=Path.Combine(Runtime,".damaged-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(replacement);
+                try
+                {
+                    ExtractEngine(zip,replacement);
+                    File.WriteAllText(Path.Combine(replacement,".payload-sha256"),hash);
+                    WritePackagePath(replacement,zip);
+                    if (!VerifyEngine(zip,replacement)) throw new IOException("Repair verification failed.");
+                    Directory.Move(dest,damaged);
+                    try { Directory.Move(replacement,dest); }
+                    catch { Directory.Move(damaged,dest); throw; }
+                    try { Directory.Delete(damaged,true); }
+                    catch (IOException ex) { Log("Old damaged cache retained: "+ex.Message); }
+                    catch (UnauthorizedAccessException ex) { Log("Old damaged cache retained: "+ex.Message); }
+                    Log("Repaired runtime "+Path.GetFileName(dest));
+                }
+                finally { if (Directory.Exists(replacement)) Directory.Delete(replacement,true); }
+            }
+            finally { if (held) gate.ReleaseMutex(); }
+        }
+    }
     static string Stage()
     {
         string zip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime.dat");
@@ -102,7 +198,7 @@ static class Bundle
         string dest=Path.Combine(Runtime,version);
         // A local rebuild of the same release must never overwrite a running
         // or previously staged engine with different bytes.
-        if (Directory.Exists(dest) && !Matches(dest,hash))
+        if (Directory.Exists(dest) && !IdentityMatches(dest,hash))
             dest=Path.Combine(Runtime,version+"-"+hash);
         if (!Directory.Exists(dest))
         {
@@ -119,7 +215,9 @@ static class Bundle
             }
             finally { if (Directory.Exists(tmp)) Directory.Delete(tmp,true); }
         }
-        if (!Matches(dest,hash)) throw new IOException("Runtime payload identity mismatch.");
+        if (!IdentityMatches(dest,hash)) throw new IOException("Runtime payload identity mismatch.");
+        if (!VerifyEngine(zip,dest)) RepairEngine(zip,dest,hash);
+        if (!Matches(dest,hash) || !VerifyEngine(zip,dest)) throw new IOException("Runtime verification failed.");
         WritePackagePath(dest,zip);
         return Path.Combine(dest,"Engine");
     }
@@ -141,9 +239,9 @@ static class Bundle
             string id=Path.GetFileName(Path.GetDirectoryName(dir));
             if (host.SessionId!=Process.GetCurrentProcess().SessionId ||
                 !RuntimeName(id) ||
-                !Same(path,Path.Combine(Runtime,id,"Engine","KodiTV.exe")) ||
+                !Same(path,HostFile(Path.Combine(Runtime,id,"Engine"))) ||
                 !Complete(Path.Combine(Runtime,id)) || host.HasExited)
-                throw new IOException("Cannot locate the configuration tool for the running KodiTV engine. Check Bundle.log.");
+                throw new IOException("Cannot locate the configuration tool for the running KodiTV engine. Check MPStandalone.Bundle.log.");
             return dir;
         }
     }
@@ -153,7 +251,7 @@ static class Bundle
         try
         {
             string folder=Directory.CreateDirectory(Path.Combine(Root,"Log")).FullName;
-            string path=Path.Combine(folder,"Bundle.log");
+            string path=Path.Combine(folder,"MPStandalone.Bundle.log");
             if (File.Exists(path) && new FileInfo(path).Length >= 2*1024*1024)
             {
                 File.Delete(path+".3");
@@ -169,14 +267,14 @@ static class Bundle
     {
         // Fail closed if another engine or configuration process exists, or
         // if Windows does not let us establish the executable's identity.
-        var processes=Process.GetProcessesByName("KodiTV").Concat(Process.GetProcessesByName("SetupTv")).ToArray();
+        var processes=EngineProcesses();
         try
         {
             int active=0;
             foreach (var p in processes)
             {
                 if (p.HasExited) continue;
-                if (!Same(p.MainModule.FileName,Path.Combine(engine,"KodiTV.exe"))) return false;
+                if (!Same(p.MainModule.FileName,HostFile(engine))) return false;
                 active++;
             }
             return active==1;
@@ -192,7 +290,7 @@ static class Bundle
     {
         try
         {
-            string path=Path.Combine(dir,"Engine","KodiTV.exe");
+            string path=HostFile(Path.Combine(dir,"Engine"));
             if (IsLink(path)) return 0;
             using (var input=File.OpenRead(path))
             using (var reader=new BinaryReader(input))
@@ -291,11 +389,11 @@ static class Bundle
                     if (args[0]=="--stage") return 0;
                     if (setup)
                     {
-                        using (Run(dir,"SetupTv.exe","--from-addon")) return 0;
+                        using (Run(dir,Path.GetFileName(SetupFile(dir)),"--from-addon")) return 0;
                     }
                     if (args[0]!="--start") return 5;
                     int rc;
-                    using (var child=Run(dir,"KodiTV.exe","--addon-start"))
+                    using (var child=Run(dir,"MPStandalone.exe","--addon-start"))
                     {
                         if (!child.WaitForExit(145000)) return 4;
                         rc=child.ExitCode;

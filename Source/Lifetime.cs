@@ -79,7 +79,7 @@ namespace KodiTV
                     Resume.Reset();
                     Draining.Reset();
                     if (action == "--keep") Hold.Set(); else Hold.Reset();
-                    var info = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KodiTV.exe"), "--background");
+                    var info = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MPStandalone.exe"), "--background");
                     info.UseShellExecute = false;
                     info.CreateNoWindow = true;
                     using (var child = Process.Start(info))

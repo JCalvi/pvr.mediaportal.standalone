@@ -14,7 +14,7 @@ manifest=ET.parse(addon/'addon.xml')
 assert api==manifest.find(".//import[@addon='kodi.binary.instance.pvr']").get('version')
 assert api=={'21':'8.3.0','22':'9.2.0'}[sys.argv[2]]
 engine=root/'Engine'
-shutil.copy(engine/'KodiTV.Bundle.exe',addon)
+shutil.copy(engine/'MPStandalone.Bundle.exe',addon)
 assert manifest.getroot().get('id')==addon.name
 assert manifest.getroot().get('name')=='MediaPortal PVR Standalone Client'
 shutil.copytree(root/'Notices',addon/'Notices')
@@ -35,7 +35,7 @@ from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
 from build_managed import OUTPUTS as MANAGED_OUTPUTS
 files += MANAGED_OUTPUTS
-files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','SetupTv.exe','SetupTv.exe.config','TvService.exe','KodiTV.exe','KodiTV.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
+files+=['Tuning.zip','TvBusinessLayer.dll','TVLibrary.dll','Plugins/TVServerKodi.dll','Gentle.template','MPStandalone.Setup.exe','MPStandalone.Setup.exe.config','TvService.exe','MPStandalone.exe','MPStandalone.exe.config','KodiTV.Integration.Local.dll','Plugins/XmlTvImport.dll']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
     for name in sorted(files):
@@ -49,7 +49,7 @@ with zipfile.ZipFile(addon/'runtime.dat') as payload:
     print('Engine bytes before compression:',sum(i.file_size for i in payload.infolist()))
 version=manifest.getroot().get('version')
 (addon/'runtime.version').write_text(version+'\n',encoding='ascii')
-subprocess.run([addon/'KodiTV.Bundle.exe','--stage'],check=True,timeout=45)
+subprocess.run([addon/'MPStandalone.Bundle.exe','--stage'],check=True,timeout=45)
 dest=Path.home()/'AppData/Local/MPStandalone/Runtime'/version
 assert (dest/'.payload-sha256').read_text().strip()==hashlib.sha256((addon/'runtime.dat').read_bytes()).hexdigest().upper()
 initialization={'Empty.tve3','Tuning.zip'}

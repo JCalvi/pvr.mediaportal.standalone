@@ -13,8 +13,8 @@ int Launch(bool setup)
   try
   {
     auto dir = std::filesystem::u8path(kodi::vfs::TranslateSpecialProtocol(kodi::addon::GetAddonPath()));
-    auto file = dir / L"KodiTV.Bundle.exe";
-    if (!file.is_absolute()) throw std::runtime_error("Invalid KodiTV add-on directory");
+    auto file = dir / L"MPStandalone.Bundle.exe";
+    if (!file.is_absolute()) throw std::runtime_error("Invalid standalone add-on directory");
     std::wstring cmd = L"\"" + file.wstring() + (setup ? L"\" --setup" : L"\" --start");
     STARTUPINFOW si{};
     si.cb = sizeof(si);
@@ -31,7 +31,7 @@ int Launch(bool setup)
   }
   catch (const std::exception& ex)
   {
-    kodi::Log(ADDON_LOG_ERROR,"KodiTV launch failed: %s",ex.what());
+    kodi::Log(ADDON_LOG_ERROR,"MPStandalone launch failed: %s",ex.what());
     return 1;
   }
 }
@@ -42,12 +42,12 @@ int StartLocalEngine()
   const int code=Launch(false);
   if (code>131072 && code<=196607)
   {
-    kodi::QueueNotification(QUEUE_INFO,"Standalone TV","Previous engine still active. After recordings finish, exit Kodi and wait for KodiTV.exe to close before restarting.");
+    kodi::QueueNotification(QUEUE_INFO,"Standalone TV","Previous engine still active. After recordings finish, exit Kodi and wait for MPStandalone.exe to close before restarting.");
     return code-131072;
   }
   if (code>65536 && code<=131071) return code-65536;
-  kodi::Log(ADDON_LOG_ERROR,"KodiTV start failed (%d). Check %%LOCALAPPDATA%%\\MPStandalone\\Log.",code);
-  kodi::QueueNotification(QUEUE_ERROR,"Standalone TV","TV engine unavailable. Close other TV servers and check KodiTV.log.");
+  kodi::Log(ADDON_LOG_ERROR,"MPStandalone start failed (%d). Check %%LOCALAPPDATA%%\\MPStandalone\\Log.",code);
+  kodi::QueueNotification(QUEUE_ERROR,"Standalone TV","TV engine unavailable. Close other TV servers and check MPStandalone.log.");
   return 0;
 }
 

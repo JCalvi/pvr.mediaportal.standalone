@@ -55,7 +55,7 @@ namespace KodiTV
                 try
                 {
                     string folder = Directory.CreateDirectory(Path.Combine(Paths.Root, "Log")).FullName;
-                    string path = Path.Combine(folder, String.Equals(AppDomain.CurrentDomain.FriendlyName, "SetupTv.exe", StringComparison.OrdinalIgnoreCase) ? "SetupTv.log" : "KodiTV.log");
+                    string path = Path.Combine(folder, String.Equals(AppDomain.CurrentDomain.FriendlyName, "MPStandalone.Setup.exe", StringComparison.OrdinalIgnoreCase) ? "MPStandalone.Setup.log" : "MPStandalone.log");
                     if (File.Exists(path) && new FileInfo(path).Length >= 2*1024*1024)
                     {
                         File.Delete(path+".3");
