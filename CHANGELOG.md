@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.7 — Local controller IPC (candidate)
+## 1.0.7 — Local controller IPC
 
 - Replace .NET Remoting TCP channels and callback listeners with a versioned, current-user/session named pipe.
 - Generate strongly typed client and server operations from the pinned TV controller interface; retain ref/out arguments and polymorphic tuner/channel data.
