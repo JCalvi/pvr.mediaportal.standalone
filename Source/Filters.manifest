@@ -6,6 +6,4 @@
   </trustInfo>
   <file name="TsWriter.ax"><comClass clsid="{FC50BED6-FE38-42D3-B831-771690091A6E}" threadingModel="Both"/></file>
   <file name="TsReader.ax"><comClass clsid="{B9559486-E1BB-45D3-A2A2-9A7AFE49B23F}" threadingModel="Both"/></file>
-  <file name="MPFileWriter.ax"><comClass clsid="{DB35F5ED-26B2-4A2A-92D3-852E145BF32D}" threadingModel="Both"/></file>
-  <file name="MPIPTVSource.ax"><comClass clsid="{D3DD4C59-D3A7-4B82-9727-7B9203EB67C0}" threadingModel="Both"/></file>
 </assembly>

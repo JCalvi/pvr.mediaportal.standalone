@@ -19,22 +19,12 @@ PROJECTS = [
     'TsWriter/MPTSWriter.vcxproj',
     'TsReader/TsReader.vcxproj',
     'StreamingServer/StreamingServer.vcxproj',
-    'MPWriter/MPWriter.vcxproj',
-    'MPIPTVSource/MPIPTVSource/MPIPTVSource.vcxproj',
-    'MPIPTVSource/MPIPTV_UDP/MPIPTV_UDP.vcxproj',
-    'MPIPTVSource/MPIPTV_FILE/MPIPTV_FILE.vcxproj',
-    'MPIPTVSource/MPIPTV_HTTP/MPIPTV_HTTP.vcxproj',
-    'MPIPTVSource/MPIPTV_RTP/MPIPTV_RTP.vcxproj',
-    'MPIPTVSource/MPIPTV_RTSP/MPIPTV_RTSP.vcxproj',
 ]
 OUTPUTS = [
     'TsWriter/bin/Release/TsWriter.ax',
     'TsReader/bin/Release/TsReader.ax',
     'StreamingServer/bin/Release/StreamingServer.dll',
-    'MPWriter/bin/Release/MPFileWriter.ax',
-] + [f'MPIPTVSource/bin/Release/{name}' for name in (
-    'MPIPTVSource.ax', 'MPIPTV_FILE.dll', 'MPIPTV_HTTP.dll',
-    'MPIPTV_RTP.dll', 'MPIPTV_RTSP.dll', 'MPIPTV_UDP.dll')]
+]
 
 def run(*args, cwd=None):
     subprocess.run([str(a) for a in args], check=True, cwd=cwd)
@@ -78,6 +68,32 @@ def main():
     fetch(ms, 'microsoft/Windows-classic-samples', MS_REVISION, [MS_SAMPLE])
     filters = mp/'DirectShowFilters'
     compare_baseclasses(filters/'baseclasses', ms/MS_SAMPLE)
+    # Native filters must not write to an unrelated MediaPortal installation.
+    writer=filters/'TsWriter/source/TsWriter.cpp'
+    text=writer.read_text(encoding='utf-8-sig')
+    old=r'%s\\Team MediaPortal\\MediaPortal TV Server\\log\\TsWriter.%s'
+    if text.count(old)!=1: raise ValueError('Unexpected TsWriter log path')
+    text=text.replace(old,r'%s\\MPStandalone\\Log\\TsWriter.%s').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
+    writer.write_text(text,encoding='utf-8-sig')
+    reader=filters/'TsReader/source/TsReader.cpp'
+    text=reader.read_text(encoding='utf-8-sig')
+    start=text.index('void LogPath(TCHAR* dest, TCHAR* name)')
+    end=text.index('void LogRotate()',start)
+    text=text[:start]+r'''void LogPath(TCHAR* dest, TCHAR* name)
+{
+  TCHAR folder[MAX_PATH] = {};
+  SHGetSpecialFolderPath(NULL,folder,CSIDL_LOCAL_APPDATA,FALSE);
+  _stprintf_s(dest, MAX_PATH, _T("%s\\MPStandalone\\Log\\TsReader.%s"), folder, name);
+}
+
+'''+text[end:]
+    reader.write_text(text,encoding='utf-8-sig')
+    streaming=filters/'StreamingServer/Source/main.cpp'
+    text=streaming.read_text(encoding='utf-8-sig')
+    old=r'%s\\Team MediaPortal\\MediaPortal TV Server\\log\\streaming server.Log'
+    if text.count(old)!=2: raise ValueError('Unexpected streaming log paths')
+    text=text.replace(old,r'%s\\MPStandalone\\Log\\StreamingServer.log').replace('CSIDL_COMMON_APPDATA','CSIDL_LOCAL_APPDATA')
+    streaming.write_text(text,encoding='utf-8-sig')
     # Use the original pinned projects in dependency order. Compile libraries
     # from source rather than using previously generated .lib files.
     # The legacy DirectX_9_SDK NuGet is not on nuget.org. The retained

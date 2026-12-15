@@ -1,21 +1,5 @@
 [
   {
-    "package": "castle.core",
-    "version": "5.2.1",
-    "member": "lib/net462/Castle.Core.dll",
-    "target": "Castle.Core.dll",
-    "package_sha256": "b8d7bffcf0a76062e1c714292c3c9342ea081f9bbb7460e5ca3736c2a010e03e",
-    "sha256": "d3f5214cfb1861185e8f3aebc0531273371d409d0d118a87615a1e888bacc467"
-  },
-  {
-    "package": "castle.windsor",
-    "version": "6.0.0",
-    "member": "lib/net462/Castle.Windsor.dll",
-    "target": "Castle.Windsor.dll",
-    "package_sha256": "ab4fcd66216a56857a835590fd0b4b53fa02054f0f34be7274438b15e2ef6eb7",
-    "sha256": "74c07faded7c6cd50cee62234f79310a0575b6463c08f38854a84476ef3d1581"
-  },
-  {
     "package": "log4net",
     "version": "3.6.0",
     "member": "lib/net462/log4net.dll",

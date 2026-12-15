@@ -10,8 +10,6 @@ import urllib.request
 from zipfile import ZipFile
 
 PACKAGES = (
-    ('castle.core', '5.2.1', 'lib/net462/Castle.Core.dll', 'Castle.Core.dll'),
-    ('castle.windsor', '6.0.0', 'lib/net462/Castle.Windsor.dll', 'Castle.Windsor.dll'),
     ('log4net', '3.6.0', 'lib/net462/log4net.dll', 'log4net.dll'),
     ('system.data.sqlite', '2.0.5', 'lib/net471/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
     ('sourcegear.sqlite3', '3.55.0', 'runtimes/win-x64/native/e_sqlite3.dll', 'e_sqlite3.dll'),

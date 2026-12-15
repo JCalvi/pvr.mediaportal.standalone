@@ -42,7 +42,7 @@ with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
         assert (engine/name).resolve().is_relative_to(engine) and Path(name).suffix.lower() not in ['.s3db','.log','.vbs']
         z.write(engine/name,'Engine/'+name)
 # Inspect the actual payload, including subdirectories, before staging it.
-excluded=set('sqlite.interop.dll tsmuxer.ax webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
+excluded=set('castle.core.dll castle.windsor.dll castle.config mpfilewriter.ax mpiptvsource.ax mpiptv_file.dll mpiptv_http.dll mpiptv_rtp.dll mpiptv_rtsp.dll mpiptv_udp.dll mpiptvsource.ini sqlite.interop.dll tsmuxer.ax webepg.dll httpserver.dll mediaportal.utilities.dll upnp.dll microsoft.owin.dll microsoft.owin.hosting.dll microsoft.owin.host.httplistener.dll owin.dll dxerr9.dll ionic.zip.dll mysql.data.dll gentle.provider.mysql.dll gentle.provider.mysql.interceptor.dll gentle.provider.sqlserver.dll kncbdactrl.dll pdmpgmux.ax tevii.dll hauppauge.dll hcwwintvci.dll ttbdadrvapi_dll.dll ttdvbacc.dll tvthumbnails.dll mediainfo.wrapper.dll mediainfo.dll libcrypto-3.dll libssl-3.dll libcurl.dll'.split())
 with zipfile.ZipFile(addon/'runtime.dat') as payload:
     assert 'Engine/TVLibrary.dll' in payload.namelist()
     assert not excluded.intersection(Path(n).name.lower() for n in payload.namelist())

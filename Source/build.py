@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # references to the actual NuGet assembly identity, not the package version.
 import re
 config=(root/'templates/KodiTV.exe.config').read_text()
-for name in ('Castle.Core','Castle.Windsor','log4net','System.Data.SQLite'):
+for name in ('log4net','System.Data.SQLite'):
     env=dict(os.environ, MP_ASSEMBLY=str(engine/(name+'.dll')))
     identity=subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',
         "$a=[Reflection.AssemblyName]::GetAssemblyName($env:MP_ASSEMBLY); "

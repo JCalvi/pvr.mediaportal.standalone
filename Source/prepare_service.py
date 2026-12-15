@@ -44,6 +44,20 @@ def prepare(repo, out):
     detector='\n'.join(line for line in detector.splitlines() if not line.startswith(('using UPnP.', 'using TvLibrary.Implementations.Dri;')) and
         not any(call in line for call in ('_knownUpnpDevices.Clear()', '_upnpAgent.Close()', '_upnpControlPoint.Close()')))
     if 'upnp' in detector.lower() or 'SSDP' in detector: raise ValueError('Unexpected network tuner reference')
+    # Only digital broadcast tuners. Keep the legacy B2C2 DVB-S device.
+    for method in ('DetectSupportedAmKsCrossbarDevices','DetectSupportedAmKsTvTunerDevices'):
+        call='        '+method+'(ref previouslyKnownDevices, ref _knownBdaWdmDevices);'
+        if detector.count(call)!=1: raise ValueError('Unexpected tuner detection call '+method)
+        detector=detector.replace(call,'')
+    a=detector.index('      TvBusinessLayer layer = new TvBusinessLayer();',detector.index('private void DetectSupportedLegacyAmFilterDevices'))
+    b=detector.index('      DsDevice[] connectedDevices',a)
+    detector=detector[:a]+detector[b:]
+    a=detector.index('        else if (name.Equals("Elecard NWSource-Plus"))')
+    b=detector.index('\n      }\n    }',a)
+    detector=detector[:a]+detector[b:]
+    a=detector.index('    private void DetectSupportedAmKsCrossbarDevices')
+    b=detector.index('    private void DetectSupportedBdaSourceDevices',a)
+    detector=detector[:a]+detector[b:]
     detector=detector.replace('DeviceDetector','LocalDeviceDetector').replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")')
     (out/'LocalDeviceDetector.cs').write_text(detector,encoding='utf-8-sig')
     change('TVController.cs','private DeviceDetector _deviceDetector;', 'private LocalDeviceDetector _deviceDetector;')

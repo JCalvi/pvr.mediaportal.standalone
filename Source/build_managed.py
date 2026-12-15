@@ -19,7 +19,7 @@ PROJECTS = [
  ('Common.Utils.dll',C+'Common.Utils/Common.Utils.csproj','log4net.dll','System.Data System.Web System.Xml',()),
  ('DirectShowLib.dll',C+'DirectShowLib/DirectShowLib.csproj','','System.Data System.Drawing System.Windows.Forms System.Xml',('-define:ALLOW_UNTESTED_INTERFACES',)),
  ('Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll',T+'TvLibrary.IntegrationProvider.Interfaces/TvLibrary.IntegrationProvider.Interfaces.csproj','','System.Data System.Xml System.Xml.Linq System.Data.DataSetExtensions Microsoft.CSharp',()),
- ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll Castle.Core.dll Castle.Windsor.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Runtime.Remoting System.Web System.Xml',()),
+ ('TvLibrary.Interfaces.dll',T+'TvLibrary.Interfaces/TvLibrary.Interfaces.csproj','Common.Utils.dll DirectShowLib.dll log4net.dll Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','System.Data System.Drawing System.Runtime.Remoting System.Web System.Xml',()),
  ('TVDatabase.dll',T+'TVDatabase/TVDatabase.csproj','Gentle.Common.dll Gentle.Framework.dll TvLibrary.Interfaces.dll','System.Data System.Xml',()),
  ('TvControl.dll',T+'TvControl/TvControl.csproj','TvLibrary.Interfaces.dll','System.Data System.Runtime.Remoting System.Windows.Forms System.Xml',()),
  ('TvLibrary.Utils.dll',T+'TvLibrary.Utils/TvLibrary.Utils.csproj','TvLibrary.Interfaces.dll','System.Data System.Web System.Windows.Forms System.Xml Microsoft.CSharp',()),
@@ -69,6 +69,34 @@ def build_managed(repo, work, compile_cs):
                    for item in xml.findall('.//{*}Compile')]
         if not sources or any(not p.is_file() or not p.is_relative_to(work.resolve()) for p in sources):
             raise ValueError('Missing or invalid source for '+name)
+        if name=='TvLibrary.Interfaces.dll':
+            # Only the fixed standalone provider is registered.
+            helper=proj.parent/'Integration/IntegrationProviderHelper.cs'
+            text=helper.read_text(encoding='utf-8-sig')
+            header=text[:text.index('using System;')]
+            helper.write_text(header+'''using System;
+using System.IO;
+using System.Reflection;
+using Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces;
+namespace TvLibrary.Interfaces.Integration
+{
+  public static class IntegrationProviderHelper
+  {
+    private static readonly object Gate = new object();
+    public static void Register(string searchPath = ".", string configFile = null)
+    {
+      lock (Gate)
+      {
+        if (GlobalServiceProvider.Instance.TryGet<IIntegrationProvider>() != null) return;
+        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KodiTV.Integration.Local.dll");
+        Type type = Assembly.LoadFrom(path).GetType("KodiTV.Provider", true);
+        GlobalServiceProvider.Instance.Add<IIntegrationProvider>((IIntegrationProvider)Activator.CreateInstance(type));
+      }
+    }
+  }
+}
+''',encoding='utf-8-sig')
+            sources=[p for p in sources if p.name!='Instantiator.cs']
         extra = list(flags)
         if project.startswith(G):
             extra.append('-keyfile:'+str(proj.parent/'Gentle.snk'))
