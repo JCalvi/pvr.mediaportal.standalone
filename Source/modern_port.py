@@ -290,13 +290,75 @@ def port_source(path,text,assembly):
       }
 
 '''+text[end:]
+    if assembly=='DirectShowLib' and name=='AXExtend.cs':
+        # REGFILTERPINS contains a CLSID pointer and a pointer to nMediaTypes
+        # entries. Neither the GUID nor the array is stored inline.
+        for old,new in (('public Guid clsConnectsToFilter;', 'public System.IntPtr clsConnectsToFilter;'),
+                        ('[MarshalAs(UnmanagedType.ByValArray)] public RegPinTypes[] lpMediaType;',
+                         'public System.IntPtr lpMediaType;')):
+            if text.count(old)!=1: raise ValueError('Unexpected REGFILTERPINS layout')
+            text=text.replace(old,new)
     if assembly=='DirectShowLib' and name=='BDAIface.cs':
-        # Native unsigned COM parameters are intentionally not CLS compliant.
-        for signature in ('int TuneByChannel([In] ushort usVirtualChannel);',
-                          'int put_Range([In] ulong ulRange);',
-                          'int get_Range([Out] out ulong pulRange);'):
-            if text.count(signature)!=1: raise ValueError('Unexpected BDA signature')
-            text=text.replace(signature,'[System.CLSCompliant(false)]\n    '+signature)
+        # CLS compliance applies to the whole COM contract, including unsigned members.
+        for interface in ('IBDA_ConditionalAccess','IBDA_FrequencyFilter'):
+            declaration='public interface '+interface+'\n'
+            if text.count(declaration)!=1: raise ValueError('Unexpected BDA interface')
+            text=text.replace(declaration,'[System.CLSCompliant(false)]\n  '+declaration)
+    if assembly=='XmlTvImport' and name=='XmlTvImporter.cs':
+        text=between(text,'    private void DownloadFileCallback(', '      string sourceFileName =',r'''
+    private static readonly System.Net.Http.HttpClient GuideClient = new()
+    {
+      Timeout = TimeSpan.FromSeconds(remoteFileDonwloadTimeoutSecs)
+    };
+
+    private static async System.Threading.Tasks.Task<byte[]> FetchGuideAsync(Uri source)
+    {
+      if (source.IsFile)
+        return await File.ReadAllBytesAsync(source.LocalPath);
+      if (source.Scheme != Uri.UriSchemeFtp)
+        return await GuideClient.GetByteArrayAsync(source);
+
+      // Windows curl supports FTP. Pass the escaped URL via stdin to keep
+      // credentials out of process arguments. Disable config files and globbing.
+      var start = new System.Diagnostics.ProcessStartInfo(
+        Path.Combine(Environment.SystemDirectory, "curl.exe"),
+        "--disable --silent --globoff --proto =ftp --max-time " +
+        remoteFileDonwloadTimeoutSecs + " --config -")
+      {
+        UseShellExecute = false, CreateNoWindow = true,
+        RedirectStandardInput = true, RedirectStandardOutput = true,
+        StandardInputEncoding = new System.Text.UTF8Encoding(false)
+      };
+      using var ftp = System.Diagnostics.Process.Start(start);
+      using var data = new MemoryStream();
+      using (var input = ftp.StandardInput)
+        await input.WriteLineAsync("url = \"" + source.AbsoluteUri.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
+      await ftp.StandardOutput.BaseStream.CopyToAsync(data);
+      await ftp.WaitForExitAsync();
+      if (ftp.ExitCode != 0)
+        throw new IOException("FTP download failed with curl exit code " + ftp.ExitCode);
+      return data.ToArray();
+    }
+
+    private async System.Threading.Tasks.Task DownloadGuideAsync(string url)
+    {
+''')
+        text=between(text,'          if (e.Result != null)', '        catch (Exception ex)', '''
+          result = await FetchGuideAsync(new Uri(url)).ConfigureAwait(false);
+        }
+''')
+        text=text.replace('fs.Write(e.Result, 0, e.Result.Length);','fs.Write(result, 0, result.Length);')
+        text=between(text,'      WebClient Client = new WebClient();',
+                     '      setting = layer.GetSetting("xmlTvRemoteScheduleTransferStatus", "");','')
+        marker='    /// <summary>\n    /// Forces the import of the tvguide.'
+        end=text.index(marker,text.index('    public void RetrieveRemoteFile('))
+        close=text.rindex('    }',0,end)
+        text=text[:close]+'''      SetStandbyAllowed(false);
+      _remoteFileDownloadInProgress = true;
+      _remoteFileDonwloadInProgressAt = DateTime.Now;
+      _ = System.Threading.Tasks.Task.Run(() => DownloadGuideAsync(URL));
+'''+text[close:]
+        if 'e.Result' in text or 'WebClient' in text: raise ValueError('Unexpected XMLTV download code')
     if assembly=='DirectShowLib' and name=='Uuids.cs':
         # Preserve the distinct FourCC values while giving each a CLS-safe name.
         for old in ('xvid','dx50','divx'):
