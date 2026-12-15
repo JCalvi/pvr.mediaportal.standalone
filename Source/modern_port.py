@@ -60,6 +60,23 @@ def port_source(path,text,assembly):
 
 ''')
         text=text.replace('using System.Management;','')
+    if assembly=='SetupControls':
+        # Explicitly specify designer serialization for the known legacy
+        # custom-control properties flagged by the modern WinForms analyzer.
+        # This affects design-time metadata only; existing handwritten
+        # InitializeComponent assignments and runtime settings stay unchanged.
+        properties={
+            'ComboBoxEx.cs':('ImageList',),
+            'MPGradientLabel.cs':('FirstColor','LastColor','Caption','TextColor','TextFont'),
+            'MPListView.cs':('Sorting','AllowRowReorder','IsChannelListView'),
+            'MPNumericTextBox.cs':('Value',),
+            'MWTreeView.cs':('HideSelection',),
+            'MPTabControl.cs':('AllowReorderTabs',),
+        }
+        for prop in properties.get(name.replace(' .cs','.cs'),()):
+            pattern=r'(?m)^([ \t]*)(public\s+(?:(?:new|override|virtual)\s+)*[\w.<>]+\s+'+prop+r'\s*(?=\{|$))'
+            text,count=re.subn(pattern,r'\1[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]\n\1\2',text)
+            if count!=1: raise ValueError('Unexpected WinForms property '+name+'.'+prop)
     if assembly=='Gentle.Common' and name=='SystemSettings.cs':
         text=text.replace('using System.Web;','')
         text=between(text,'\t\tprivate static string GetMachineName()','\t\tprivate static string GetSystemPath()',

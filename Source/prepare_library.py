@@ -23,6 +23,13 @@ def build_library(repo, work, compile_cs):
             relative=item.get('Include','').replace(chr(92),'/')
             if any(relative==p or relative.startswith(p+'/') for p in removed):
                 group.remove(item)
+            elif item.tag.endswith('Compile') and relative.startswith('../'):
+                # Preserve the shared assembly metadata, but do not refer
+                # outside the isolated prepared source tree.
+                if relative!='../../../Common-MP-TVE3/SolutionInfo.cs':
+                    raise ValueError('Unexpected linked source '+relative)
+                shutil.copyfile(original/relative,lib/'SharedSolutionInfo.cs')
+                item.set('Include','SharedSolutionInfo.cs')
     project.write(proj,encoding='utf-8',xml_declaration=True)
     sources=[lib/item.attrib['Include'].replace(chr(92), '/') for item in project.findall('.//{*}Compile')]
     if any(not path.is_file() for path in sources):
