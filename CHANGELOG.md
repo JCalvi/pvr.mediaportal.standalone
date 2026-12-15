@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.6 — Digital broadcast and runtime integrity (candidate)
+## 1.0.6 — Digital broadcast and runtime integrity
 
 - Remove built-in IPTV and analogue/capture tuner discovery and their native/configuration files; retain digital BDA, satellite and configuration previews.
 - Register the fixed local integration provider without Castle; remove Castle Core, Windsor and castle.config. Retain log4net and its configuration for the remaining legacy logging paths.
@@ -8,7 +8,7 @@
 - Verify immutable staged engine content against its matching installed package; atomically replace a damaged inactive cache without touching profile data.
 - Create integrity-checked database backups before initialization of a changed package; retain five update snapshots independently of configuration backups.
 - Redirect retained native filter log paths into the private profile.
-- Validate both Kodi targets and test on physical hardware before publishing.
+- Both Kodi candidate builds passed automated tests; physical tuner regression testing remains pending.
 
 ## 1.0.5 — Compact runtime
 

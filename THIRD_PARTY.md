@@ -1,6 +1,6 @@
-# 1.0.6 digital broadcast candidate
+# 1.0.6 digital broadcast release
 
-Castle packages and analogue/IPTV filters are no longer shipped; fixed provider registration replaces the IoC container. log4net remains referenced by Gentle and other legacy logging paths. Source changes are in the build scripts; both Windows candidates require validation before release. Historical audit follows.
+Castle packages and analogue/IPTV filters are no longer shipped; fixed provider registration replaces the IoC container. log4net remains referenced by Gentle and other legacy logging paths. Source changes are in the build scripts; both Windows candidates passed automated validation. Physical tuner regression testing remains pending. Historical audit follows.
 
 # 1.0.4 x64-only release
 
