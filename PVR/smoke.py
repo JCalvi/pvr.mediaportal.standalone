@@ -211,7 +211,7 @@ try:
     assert len(copies)==1, copies
     private=copies[0]
     hashes=(private/'.verified-sha512').read_text().splitlines()
-    assert len(hashes)==2 and all(len(x)==128 for x in hashes)
+    assert len(hashes)==2 and all(len(x)==128 and all(c in '0123456789abcdefABCDEF' for c in x) for x in hashes)
     assert (private/'dotnet.exe').is_file()
     assert (private/'shared'/'Microsoft.NETCore.App'/private.name/'coreclr.dll').is_file()
     assert (private/'shared'/'Microsoft.WindowsDesktop.App'/private.name/'System.Windows.Forms.dll').is_file()

@@ -1,5 +1,5 @@
 name: Publish standalone 1.0.9
-# Select exact official runtime archives; retain full smoke tests.
+# Trigger the release for the corrected inbox-compatible SHA-512 bootstrap.
 on:
   push:
     branches: [main]

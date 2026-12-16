@@ -94,6 +94,15 @@ function Remove-UnusedPrivateRuntimes([string]$keep) {
         } catch { Write-Log ("Private runtime cleanup deferred: " + $_.Exception.Message) }
     }
 }
+# Use the inbox .NET Framework cryptography API, not an optional PowerShell cmdlet.
+function Get-ArchiveSha512([string]$path) {
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $sha = [Security.Cryptography.SHA512]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
 function Install-LatestRuntime {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $metadata = Invoke-RestMethod -Uri 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json' -TimeoutSec 15 -MaximumRedirection 0
@@ -122,10 +131,10 @@ function Install-LatestRuntime {
     try {
         Write-Log "Downloading official .NET Core and Windows Desktop runtimes $version"
         Invoke-WebRequest -UseBasicParsing -Uri $coreUrl -OutFile $coreArchive -TimeoutSec 120 -MaximumRedirection 0
-        $coreDigest = (Get-FileHash -LiteralPath $coreArchive -Algorithm SHA512).Hash
+        $coreDigest = Get-ArchiveSha512 $coreArchive
         if ($coreDigest -ne $core[0].hash) { throw 'Microsoft Core runtime archive SHA-512 mismatch' }
         Invoke-WebRequest -UseBasicParsing -Uri $expected -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
-        $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA512).Hash
+        $digest = Get-ArchiveSha512 $archive
         if ($digest -ne $file[0].hash) { throw 'Microsoft Desktop runtime archive SHA-512 mismatch' }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory($coreArchive,$stage)
