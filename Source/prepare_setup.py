@@ -86,7 +86,7 @@ def prepare_setup(repo, mp2, out):
       if (_graphBuilder.EnumFilters(out filters) >= 0)
       {
         IBaseFilter[] items = new IBaseFilter[1];
-        while (filters.Next(1, items, System.IntPtr.Zero) == 0)
+        while (filters.Next(1, items, out int fetchedFilters) == 0)
         {
           try
           {
