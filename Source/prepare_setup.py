@@ -39,6 +39,27 @@ def prepare_setup(repo, mp2, out):
             import re
             text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton1\b',line))
         if rel.lower()=='sections/player.cs':
+            # Preload the classic windowed renderer rather than relying on automatic renderer selection.
+            anchor='      Log.Info("TSReaderPlayer:render TsReader outputs");'
+            if text.count(anchor)!=1: raise ValueError('Unexpected preview graph')
+            text=text.replace(anchor,anchor+'''
+      IBaseFilter previewRenderer = (IBaseFilter)new VideoRenderer();
+      int rendererHr = _graphBuilder.AddFilter(previewRenderer, "Preview Video Renderer");
+      PreviewLog("Add renderer=" + rendererHr.ToString("X8"));
+      Release.ComObject(previewRenderer);''')
+            anchor='    public bool Play(string fileName, Form form)'
+            text=text.replace(anchor,'''    private static void PreviewLog(string message)
+    {
+      try
+      {
+        string folder = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "MPStandalone", "Log");
+        System.IO.Directory.CreateDirectory(folder);
+        System.IO.File.AppendAllText(System.IO.Path.Combine(folder, "Preview.log"), System.DateTime.Now.ToString("O") + " " + message + System.Environment.NewLine);
+      }
+      catch (System.Exception ex) { Log.WriteFile("Preview logging failed: {0}", ex.Message); }
+    }
+
+'''+anchor)
             # Diagnose intelligent-connect failures and attach the video window after Run.
             old='        _graphBuilder.Render(pins[0]);'
             if text.count(old)!=1: raise ValueError('Unexpected preview Render')
@@ -48,6 +69,7 @@ def prepare_setup(repo, mp2, out):
         IPin peer;
         int connectedHr = pins[0].ConnectedTo(out peer);
         Log.WriteFile("Preview: pin {0} info={1:X8} Render={2:X8} ConnectedTo={3:X8}", pinInfo.name, infoHr, renderHr, connectedHr);
+        PreviewLog("pin " + pinInfo.name + " Render=" + renderHr.ToString("X8") + " ConnectedTo=" + connectedHr.ToString("X8"));
         if (peer != null) Release.ComObject(peer);
         if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);''')
             text=text.replace('        _videoWin.put_Visible(OABool.True);','')
