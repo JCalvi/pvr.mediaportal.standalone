@@ -49,7 +49,7 @@ def compile_cs(output, sources, references, framework, extra=()):
         subprocess.run([args.compiler,*(['-noconfig'] if args.framework else []),'@'+str(rsp)],cwd=engine,check=True)
 
 from framework_sdk import compile_cs,prepare as prepare_framework,finish as finish_framework
-prepare_framework(args.compiler,args.framework)
+prepare_framework(args.compiler,args.framework,args.mp1_source.resolve())
 shared='TvControl.dll TvLibrary.Interfaces.dll Gentle.Common.dll TVDatabase.dll Gentle.Framework.dll'
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)/'service'

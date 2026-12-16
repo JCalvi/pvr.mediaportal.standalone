@@ -14,13 +14,20 @@ LAUNCHER=set()
 COMPILER=None
 FRAMEWORK=None
 
-def prepare(compiler,framework):
+def prepare(compiler,framework,upstream):
     global COMPILER,FRAMEWORK
     COMPILER=Path(compiler).resolve()
     FRAMEWORK=Path(framework).resolve()
     if not (FRAMEWORK/'mscorlib.dll').is_file() or not COMPILER.is_file():
         raise ValueError('Missing Framework 4.8 targeting pack or Roslyn compiler')
-    compile_cs('MPStandalone.Runtime.dll',[ROOT/'Source/ModernRuntime.cs'],'','')
+    # Gentle is strong-named; its new configuration helper must be strong-named
+    # too on Framework CLR. Reuse the pinned upstream build key.
+    from prepare_business import REVISION
+    keypath='Common-MP-TVE3/External/Gentle.NET/Source/Gentle.Common/Gentle.snk'
+    with tempfile.TemporaryDirectory(prefix='mp-net48-key-') as tmp:
+        key=Path(tmp)/'Gentle.snk'
+        key.write_bytes(subprocess.check_output(['git','-C',str(upstream),'show',REVISION+':'+keypath]))
+        compile_cs('MPStandalone.Runtime.dll',[ROOT/'Source/ModernRuntime.cs'],'','',['-keyfile:'+str(key)])
 
 def compile_cs(output,sources,references,framework,extra=()):
     path=Path(output)
