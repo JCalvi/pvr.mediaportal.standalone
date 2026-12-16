@@ -1,22 +1,16 @@
 # Changelog
 
-## 1.0.8 — .NET 10 port (experimental branch)
+## 1.0.8 — .NET 10 / TVE3 1.39.0
 
-- Delete discontinued analogue/HD-PVR, DRI and DVB-IP implementations and their project entries from the prepared source tree, without modifying the pinned upstream checkout.
-- Remove their tuner configuration and channel-editing forms, controls, resources and packaged DVB-IP tuning lists. Keep existing imported database rows and digital/radio-webstream editors.
-- Reject discontinued tuner classes, references and form resources in compiled assemblies during validation.
-
-- Exclude unused analogue/HD-PVR and built-in DVB-IP graph implementations and corresponding configuration pages; preserve imported channel data and digital tuner settings.
-- Remove XMLTV's optional PowerScheduler integration while preserving its own scheduling and import/download functions.
-- Remove unused service checks, service-controller and performance-counter package references and obsolete declarative CAS attributes. Restrict compatibility package references by project.
-- Replace WMI disk-size and default-gateway queries with .NET APIs. Retain WMI device arrival/removal monitoring pending a tested native replacement.
-- Update the named-pipe serializer constructor for modern .NET.
-
-- Target .NET 10 Windows Desktop with native x64 apphosts and a framework-dependent deployment.
-- Rebuild managed libraries through generated SDK projects; compile editable WinForms resources with the modern SDK.
-- Remove the unused SCM/service installation shell and ASP.NET-only Gentle features; use cooperative heartbeat cancellation and named-pipe deadlines.
-- Use signed .NET Standard SQLite and log4net package members and collect modern package dependency locks.
-- Preserve native DirectShow filters, named-pipe protocol, settings, schema and rollback behavior. No public release until compilation, runtime, UI and tuner regression tests pass.
+- Upgrade the controller, setup UI and XMLTV source to MediaPortal TVE3 1.39.0. Display product version 1.39.0-1.0.8; Kodi add-on version remains 1.0.8.
+- Rebuild managed assemblies for .NET 10 Windows Desktop x64, using signed, version-pinned SQLite, log4net and Microsoft compatibility packages.
+- Start through a native x64 bootstrap; prefer a system Desktop Runtime, otherwise download a SHA-512-verified private runtime without elevation. Reuse the private runtime and check for updates weekly.
+- Remove active RTSP/Live555 transport, internet radio/web streams, analogue/HD-PVR, built-in DVB-IP and DRI network tuner implementations, obsolete service installation and recording thumbnail generation. Restrict plugin loading to TVServerKodi and XMLTV.
+- Keep named-pipe control, direct file timeshifting and recordings, digital tuner and conditional-access support, DVB EPG, XMLTV and required satellite dish settings.
+- Keep SQLite schema 61 and add the DVB-C symbol-rate multiplier column when absent; preserve profile and upgrade backups.
+- Use automatic DirectShow decoder and renderer selection for optional Setup TV preview. Install x64 LAV Filters if compatible system decoders are absent.
+- Guard TechnoTrend optional native driver access and repeated disposal; remove temporary migration diagnostics.
+- Both Kodi 21 and 22 automated candidate builds passed with zero warnings/errors, including native bootstrap selection, clean database creation, backup, local IPC and runtime upgrade/rollback checks. Physical tuner, actual production-profile migration, network XMLTV and private-runtime download tests remain outstanding.
 
 ## 1.0.7 — Local controller IPC
 

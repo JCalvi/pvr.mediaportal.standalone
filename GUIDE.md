@@ -4,6 +4,12 @@
 
 Install the Windows x64 add-on matching your Kodi major version, either from the JCalvi Kodi Repository or from the release ZIP. Stop any other TV server using the same tuner. For a new installation, open Configuration and scan for channels. If you already use MediaPortal 2.5, see [Moving from MediaPortal 2.5](#moving-from-mediaportal-25) before starting the add-on for the first time.
 
+## Runtime and upgrade
+
+Version 1.0.8 prefers an installed x64 .NET 10 Desktop Runtime and automatically downloads a verified private copy if needed. The first start needs internet access if no compatible runtime exists. Private copies are stored under `Runtime\dotnet` in the profile and checked for updates weekly. No administrator access is required. Launch via Kodi or `Configure.cmd`. Back up the profile with Kodi and the engine stopped before upgrading from 1.0.7; the engine also creates update snapshots. Actual migration of existing production profiles has not yet been comprehensively tested.
+
+Optional live TV preview in Configuration requires compatible x64 DirectShow decoders. Install [LAV Filters x64](https://github.com/Nevcairiel/LAVFilters/releases) if video is missing. Kodi playback does not require these codecs.
+
 ## Configuration
 
 Use **Settings → PVR & Live TV → General → Client specific settings** at Standard settings level or higher. If more than one client supplies an action, select **Configure standalone TV**. After an add-on update, Configuration uses the running engine’s version until that engine exits. Stop playback before changing tuner settings. Configuration can appear behind Kodi in fullscreen mode. Press Alt+Tab to switch windows.
@@ -40,8 +46,9 @@ Open `%LOCALAPPDATA%\MPStandalone` in File Explorer under the same Windows accou
 | `Timeshift\` | Temporary live TV buffer |
 | `Settings.config` | Timeshift path and logging options |
 | `Log\MPStandalone.log` and `Log\MPStandalone.Setup.log` | Engine and configuration diagnostics |
+| `Log\RuntimeBootstrap.log` | Runtime detection and provisioning diagnostics |
 
-Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. Runtime contains versioned copies of the x64 engine (for example `Runtime\1.0.7\Engine`). The launcher verifies the staged engine against the installed package and repairs missing or changed files only when the affected engine and configuration are inactive. It retains the active runtime and, when available, one previous known-good x64 cache. It removes recognised obsolete caches only after successful startup, and defers cleanup while another engine or configuration session is active. Unknown folders, reparse points, user-supplied drivers and profile data are left untouched. Runtime can be recreated from the installed add-on; it is not a substitute for a database backup. Only remove it manually when Kodi, Configuration and the TV engine are fully stopped.
+Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. Runtime contains versioned copies of the x64 engine (for example `Runtime\1.0.8\Engine`). The launcher verifies the staged engine against the installed package and repairs missing or changed files only when the affected engine and configuration are inactive. It retains the active runtime and, when available, one previous known-good x64 cache. It removes recognised obsolete caches only after successful startup, and defers cleanup while another engine or configuration session is active. Unknown folders, reparse points, user-supplied drivers and profile data are left untouched. Runtime can be recreated from the installed add-on; it is not a substitute for a database backup. Only remove it manually when Kodi, Configuration and the TV engine are fully stopped.
 
 The installed add-on package retains the original tuning definitions, XMLTV DTD, default settings and empty database template. They are not duplicated in the runtime cache. The engine creates its private database only if none exists (or imports an eligible MediaPortal database), and restores missing tuning files at startup without overwriting customised ones. Use Kodi or Configure.cmd to start the engine from the installed package.
 

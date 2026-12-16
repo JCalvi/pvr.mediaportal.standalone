@@ -111,3 +111,7 @@ The remaining 13 MediaPortal/Gentle managed DLLs are now built from the pinned C
 ## Validation status
 
 Both Kodi versions of the SQLite-only candidate compiled and passed engine startup/shutdown, configuration startup, loopback socket and backend protocol smoke tests. The private artifacts have been retained for the owner to test. A real tuner, EPG import and recording test is still required. This audit does not authorize a public binary release until the remaining source/licence issues are resolved.
+
+## 1.0.8 update
+
+The preceding audit records historical versions and is not an inventory of the current payload. The 1.0.8 build uses .NET 10 SDK 10.0.405 and version-pinned Microsoft compatibility packages. Exact restored dependency locks, NuGet metadata and licence/notice files accompany the release. Active engine Live555/RTSP, Castle, external database providers, WebEPG engine and obsolete capture implementations are absent from the prepared runtime. Historical notices remain for attribution. See SOURCE.md and DISTRIBUTION.md for the current source map and validation limits.

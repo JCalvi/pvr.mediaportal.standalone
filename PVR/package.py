@@ -33,6 +33,10 @@ sys.path.insert(0,str(root/'Source'))
 from verify_dependencies import OUTPUTS as DEPENDENCY_OUTPUTS, verify
 verify(engine,root/'dependency-notices')
 shutil.copytree(root/'dependency-notices',addon/'Notices'/'NuGet')
+# Preserve all restored package identities and upstream legal material.
+from modern_notices import collect
+collect(root/'modern-audit',addon/'Notices'/'ModernNuGet')
+
 files += DEPENDENCY_OUTPUTS
 from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
