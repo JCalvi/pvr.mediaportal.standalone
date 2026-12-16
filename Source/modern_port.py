@@ -428,9 +428,11 @@ def port_source(path,text,assembly):
     if assembly=='MPStandalone.Setup' and name=='ImportExport.cs':
         # The pinned importer never reads or increments this local counter.
         old='        int cardCount = 0;\n'
-        if text.count(old)!=1 or len(re.findall(r'\bcardCount\b',text))!=1:
-            raise ValueError('Unexpected import card counter')
-        text=text.replace(old,'')
+        # 1.39 already removed the unused counter.
+        if re.search(r'\bcardCount\b',text):
+            if text.count(old)!=1 or len(re.findall(r'\bcardCount\b',text))!=1:
+                raise ValueError('Unexpected import card counter')
+            text=text.replace(old,'')
     if assembly=='MPStandalone.Setup':
         # Runtime dialog inputs and database-backed selections must not be
         # emitted by the designer. InfoText is a normal display property.
