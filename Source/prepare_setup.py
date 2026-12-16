@@ -46,7 +46,7 @@ def prepare_setup(repo, mp2, out):
       IBaseFilter previewRenderer = (IBaseFilter)new VideoRenderer();
       int rendererHr = _graphBuilder.AddFilter(previewRenderer, "Preview Video Renderer");
       PreviewLog("Add renderer=" + rendererHr.ToString("X8"));
-      Release.ComObject(previewRenderer);''')
+      ''')
             anchor='    public bool Play(string fileName, Form form)'
             text=text.replace(anchor,'''    private static void PreviewLog(string message)
     {
@@ -65,13 +65,52 @@ def prepare_setup(repo, mp2, out):
             if text.count(old)!=1: raise ValueError('Unexpected preview Render')
             text=text.replace(old,'''        PinInfo pinInfo;
         int infoHr = pins[0].QueryPinInfo(out pinInfo);
-        int renderHr = _graphBuilder.Render(pins[0]);
+        int renderHr;
+        if (pinInfo.name == "Video")
+        {
+          IBaseFilter decoder = null;
+          IPin input = null, output = null, target = null;
+          try
+          {
+            decoder = (IBaseFilter)System.Activator.CreateInstance(System.Type.GetTypeFromCLSID(new System.Guid("212690FB-83E5-4526-8FD7-74478B7939CD"), true));
+            renderHr = _graphBuilder.AddFilter(decoder, "Explicit Microsoft Video Decoder");
+            PreviewLog("Decoder AddFilter=" + renderHr.ToString("X8"));
+            if (renderHr >= 0)
+            {
+              input = DsFindPin.ByDirection(decoder, PinDirection.Input, 0);
+              output = DsFindPin.ByDirection(decoder, PinDirection.Output, 0);
+              target = DsFindPin.ByDirection(previewRenderer, PinDirection.Input, 0);
+              renderHr = _graphBuilder.ConnectDirect(pins[0], input, null);
+              PreviewLog("TsReader to decoder=" + renderHr.ToString("X8"));
+              if (renderHr >= 0)
+              {
+                renderHr = _graphBuilder.ConnectDirect(output, target, null);
+                PreviewLog("Decoder to renderer=" + renderHr.ToString("X8"));
+              }
+            }
+          }
+          catch (System.Exception ex)
+          {
+            renderHr = System.Runtime.InteropServices.Marshal.GetHRForException(ex);
+            PreviewLog("Explicit video exception=" + ex.ToString());
+          }
+          finally
+          {
+            if (input != null) Release.ComObject(input);
+            if (output != null) Release.ComObject(output);
+            if (target != null) Release.ComObject(target);
+            if (decoder != null) Release.ComObject(decoder);
+          }
+        }
+        else if (pinInfo.name == "Subtitle") renderHr = 0;
+        else renderHr = _graphBuilder.Render(pins[0]);
         IPin peer;
         int connectedHr = pins[0].ConnectedTo(out peer);
         Log.WriteFile("Preview: pin {0} info={1:X8} Render={2:X8} ConnectedTo={3:X8}", pinInfo.name, infoHr, renderHr, connectedHr);
         PreviewLog("pin " + pinInfo.name + " Render=" + renderHr.ToString("X8") + " ConnectedTo=" + connectedHr.ToString("X8"));
         if (peer != null) Release.ComObject(peer);
         if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);''')
+            text=text.replace('      Release.ComObject(enumPins);','      Release.ComObject(enumPins);\n      Release.ComObject(previewRenderer);')
             text=text.replace('        _videoWin.put_Visible(OABool.True);','')
             text=text.replace('        _videoWin.put_Owner(form.Handle);','        Log.WriteFile("Preview: Owner={0:X8}", _videoWin.put_Owner(form.Handle));')
             text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\n      if (_videoWin != null) Log.WriteFile("Preview: Visible={0:X8}", _videoWin.put_Visible(OABool.True));')
