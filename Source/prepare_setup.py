@@ -163,7 +163,7 @@ def prepare_setup(repo, mp2, out):
             text=text.replace(old,'labelVersion2.Text = FileVersionInfo.GetVersionInfo(typeof(Project).Assembly.Location).ProductVersion +')
             text=text.replace('InitializeComponent();', '''InitializeComponent();
       labelInfo1.Text = "MediaPortal TV Server Standalone provides digital TV and radio, timeshifting, recordings and EPG for Kodi.";
-      labelInfo2.Text = "Based on the MediaPortal TV Engine, modernised for .NET 10 and native 64-bit operation.";
+      labelInfo2.Text = "Based on the MediaPortal TV Engine, modernised for .NET Framework 4.8 and native 64-bit operation.";
       labelHomepage.Text = "Standalone project:";
       linkLabelHomepage.Text = "https://github.com/JCalvi/pvr.mediaportal.standalone";
       labelForums.Text = "Issues and support:";
@@ -181,7 +181,7 @@ def prepare_setup(repo, mp2, out):
         link.Height = 27;
       }''')
             text=text.replace('labelVersion3.Visible = versionInfo.FileVersion.Length - versionInfo.FileVersion.LastIndexOf(\'.\') > 2;', 'labelVersion3.Visible = false;')
-            text=text.replace('" | x64 |"', '" | x64 | .NET 10"')
+            text=text.replace('" | x64 |"', '" | x64 | .NET Framework 4.8"')
             text=text.replace('System.Diagnostics.Process.Start(sInfo);','sInfo.UseShellExecute = true; System.Diagnostics.Process.Start(sInfo);')
 
         if rel=='SettingsForm.cs':

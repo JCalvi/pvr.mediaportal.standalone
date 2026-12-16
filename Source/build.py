@@ -48,9 +48,8 @@ def compile_cs(output, sources, references, framework, extra=()):
         rsp.write_text('\n'.join(subprocess.list2cmdline([arg]) for arg in [*flags,*extra,*map(str,sources)] if arg!='-noconfig'),encoding='utf-8-sig')
         subprocess.run([args.compiler,*(['-noconfig'] if args.framework else []),'@'+str(rsp)],cwd=engine,check=True)
 
-# The preview uses the modern SDK for all application assemblies.
-from modern_sdk import compile_cs,prepare as prepare_modern,finish as finish_modern
-prepare_modern()
+from framework_sdk import compile_cs,prepare as prepare_framework,finish as finish_framework
+prepare_framework(args.compiler,args.framework)
 shared='TvControl.dll TvLibrary.Interfaces.dll Gentle.Common.dll TVDatabase.dll Gentle.Framework.dll'
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)/'service'
@@ -83,13 +82,6 @@ compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaport
 compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.IO.Compression')
 
 compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
-# Native outer launcher; the SDK apphost retains the embedded Bundle.dll name.
-(engine/'MPStandalone.Bundle.exe').rename(engine/'MPStandalone.Bundle.Managed.exe')
-with tempfile.TemporaryDirectory(prefix='mp-bootstrap-') as tmp:
-    subprocess.run(['cmake','-S',str(root/'PVR/Bootstrap'),'-B',tmp,'-G','Visual Studio 17 2022','-A','x64'],check=True)
-    subprocess.run(['cmake','--build',tmp,'--config','Release'],check=True)
-    shutil.copyfile(Path(tmp)/'Release/MPStandalone.Bundle.exe',engine/'MPStandalone.Bundle.exe')
-shutil.copyfile(root/'PVR/Bootstrap/RuntimeBootstrap.ps1',engine/'RuntimeBootstrap.ps1')
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))
@@ -102,16 +94,13 @@ with tempfile.TemporaryDirectory() as tmp:
         'System.Data System.Xml System.Windows.Forms System.Drawing System.Web',
         ['-target:winexe','-main:SetupTv.SetupEntry']+resources)
 
-# Modern .NET does not use legacy assembly binding redirects.
-# Keep the appSettings file for the process-local configuration overlay.
-config='<configuration><appSettings /></configuration>\n'
+# Framework CLR uses executable configuration, including the local plugin path.
+config='<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" /></startup><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1"><probing privatePath="Plugins" /></assemblyBinding></runtime><appSettings /></configuration>\n'
 for name in ('MPStandalone','MPStandalone.Setup'):
-    (engine/(name+'.dll.config')).write_text(config,encoding='utf-8')
-# The old template is a build input only; do not duplicate it in the payload.
-(engine/'MPStandalone.exe.config').unlink(missing_ok=True)
+    (engine/(name+'.exe.config')).write_text(config,encoding='utf-8')
 if os.environ.get('GITHUB_ACTIONS')=='true':
     compile_cs('ModernProbe.exe',[root/'Source/ModernProbe.cs'],'TvControl.dll TvLibrary.Interfaces.dll','')
-finish_modern()
+finish_framework()
 # A direct-file package must never inherit the discontinued native server.
 for path in engine.rglob('*'):
     if path.is_file():

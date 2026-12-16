@@ -7,8 +7,8 @@ class ModernProbe
 {
     static int Main(string[] args)
     {
-        if(Environment.Version.Major!=10 || !Environment.Is64BitProcess)
-            throw new Exception("Expected modern .NET 10 x64.");
+        if(Environment.Version.Major!=4 || typeof(object).Assembly.GetName().Name!="mscorlib" || !Environment.Is64BitProcess)
+            throw new Exception("Expected Windows Framework CLR x64.");
         if(args[0]=="controller")
         {
             if(!RemoteControl.IsConnected || RemoteControl.Instance.Cards<0)
@@ -17,7 +17,7 @@ class ModernProbe
             RemoteControl.Instance.GetDatabaseConnectionString(out db,out provider);
             if(provider!="SQLite" || !db.Contains("MP2TVE_3.s3db"))
                 throw new Exception("Invalid controller database.");
-            Console.WriteLine("Real .NET 10 named-pipe controller responded.");
+            Console.WriteLine("Real Framework named-pipe controller responded.");
         }
         else if(args[0]=="setup-directory")
         {

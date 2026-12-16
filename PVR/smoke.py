@@ -9,7 +9,10 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.9'
+assert version=='1.0.10'
+# Build tools may have a modern SDK; the installed product must ignore it.
+os.environ['DOTNET_ROOT']=str(root/'no-modern-dotnet')
+os.environ['DOTNET_ROOT_X64']=os.environ['DOTNET_ROOT']
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'MPStandalone.exe'
 bundle=folder/'MPStandalone.Bundle.exe'
@@ -107,7 +110,7 @@ try:
     assert not graph.exists() and custom.exists()
     start()
     assert previous.exists(), 'Previous good runtime must survive repeated starts'
-    assert 'Using runtime ' in (root/'Log'/'RuntimeBootstrap.log').read_text(encoding='utf-8',errors='replace'), 'Native bootstrap must select a Desktop Runtime'
+    assert not (runtime/'dotnet').exists(), 'Framework engine must not install a private runtime'
     assert not (root/'AnalogCard').exists(), 'Empty profile must not create analog config folder'
     # Emulate an updated add-on with a different runtime hash. Resolve the
     # actual setup directory in a 64-bit process without opening a GUI in CI.
@@ -115,23 +118,23 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.10')
+    (upgrade/'runtime.version').write_text('1.0.11')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
-    for suffix in ('.Managed.exe','.dll','.deps.json','.runtimeconfig.json'):
-        shutil.copy2(folder/('MPStandalone.Bundle'+suffix),upgrade/('MPStandalone.Bundle'+suffix))
-    shutil.copy2(folder/'RuntimeBootstrap.ps1',upgrade/'RuntimeBootstrap.ps1')
+
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=425).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.10').exists()
+    assert previous.exists() and (runtime/'1.0.11').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
-    # Use a real .NET 10 test process; Windows PowerShell 5.1 cannot load these assemblies.
+    # Exercise the Framework launcher from a real Framework test process.
     probe=Path(__file__).resolve().parents[1]/'Engine/ModernProbe.exe'
     for cwd in (folder,upgrade):
-        subprocess.run([probe,'setup-directory',cwd/'MPStandalone.Bundle.dll',str(engine)],check=True,timeout=20)
+        subprocess.run([probe,'setup-directory',cwd/'MPStandalone.Bundle.exe',str(engine)],check=True,timeout=20)
     # Check the sockets owned by the engine, including any extra TCP listeners.
     check="""$ErrorActionPreference='Stop'
 $p=Get-Process -Name MPStandalone | Where-Object { $_.Path -eq $env:EXPECTED_HOST }
 if (@($p).Count -ne 1) { throw 'Expected one engine' }
+$modules=@($p.Modules | ForEach-Object { $_.ModuleName })
+if ('clr.dll' -notin $modules -or 'coreclr.dll' -in $modules) { throw 'Engine must use Windows Framework CLR' }
 $udp=@(Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $p.Id })
 Write-Host ('KodiTV UDP endpoint count '+$udp.Count)
 foreach ($u in $udp) {
@@ -147,7 +150,7 @@ if (9596 -notin $listeners.LocalPort -or 31456 -in $listeners.LocalPort) { throw
 """
     subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',check],
                    env=dict(os.environ,EXPECTED_HOST=str(host)),check=True,timeout=45)
-    # Exercise actual IPC from another .NET 10 process.
+    # Exercise actual IPC from another Framework process.
     subprocess.run([probe,'controller'],check=True,timeout=45)
     with socket.create_connection(('127.0.0.1',9596),timeout=10) as sock:
         with sock.makefile('rb') as lines:
@@ -165,6 +168,8 @@ if (9596 -notin $listeners.LocalPort -or 31456 -in $listeners.LocalPort) { throw
         probe_ui=check+"""
 $ui=Get-Process -Id $env:SETUP_PID
 Write-Host ('SetupTv window '+$ui.MainWindowTitle)
+$modules=@($ui.Modules | ForEach-Object { $_.ModuleName })
+if ('clr.dll' -notin $modules -or 'coreclr.dll' -in $modules) { throw 'Configuration must use Windows Framework CLR' }
 $callbacks=@(Get-NetTCPConnection -State Listen | Where-Object { $_.OwningProcess -eq $ui.Id })
 foreach ($cb in $callbacks) { Write-Host ('SetupTv TCP '+$cb.LocalAddress+' port '+$cb.LocalPort) }
 if ($callbacks.Count) { throw 'Configuration must not listen on TCP' }
@@ -184,7 +189,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
             subprocess.run([host,'--stop'],timeout=40,check=True)
             assert lines.read(1)==b'', 'Listener did not close idle client'
     start()
-    assert previous.exists() and not (runtime/'1.0.10').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.11').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'
@@ -200,32 +205,12 @@ except Exception:
 finally:
     subprocess.run([host,'--stop'],timeout=40,check=True)
 
-# Exercise the actual download on a runner that already has a system runtime.
-# The test-only switch is honoured only on GitHub-hosted CI.
-private_env=dict(os.environ,MPSTANDALONE_TEST_PRIVATE_RUNTIME='1')
-cache=runtime/'dotnet'
-assert not cache.exists(), 'Expected no private runtime before forced provisioning'
-try:
-    subprocess.run([bundle,'--stage'],env=private_env,timeout=420,check=True)
-    copies=list(cache.glob('10.0.*'))
-    assert len(copies)==1, copies
-    private=copies[0]
-    hashes=(private/'.verified-sha512').read_text().splitlines()
-    assert len(hashes)==2 and all(len(x)==128 and all(c in '0123456789abcdefABCDEF' for c in x) for x in hashes)
-    assert (private/'dotnet.exe').is_file()
-    assert (private/'shared'/'Microsoft.NETCore.App'/private.name/'coreclr.dll').is_file()
-    assert (private/'shared'/'Microsoft.WindowsDesktop.App'/private.name/'System.Windows.Forms.dll').is_file()
-    assert subprocess.run([bundle,'--start'],env=private_env,timeout=425).returncode==65536+9596
-    # Switching to system runtime while the private engine is still active
-    # must not delete its loaded runtime.
-    subprocess.run([bundle,'--stage'],timeout=45,check=True)
-    assert private.exists(), 'Private runtime removed while engine was active'
-except Exception:
-    log=root/'Log'/'RuntimeBootstrap.log'
-    if log.exists(): print(log.read_text(encoding='utf-8',errors='replace')[-12000:],flush=True)
-    raise
-finally:
-    subprocess.run([host,'--stop'],timeout=40,check=True)
+# No provisioning on this branch: exercise an additional ordinary stage and report footprint.
 subprocess.run([bundle,'--stage'],timeout=45,check=True)
-assert not private.exists(), 'Unused private runtime should be removed when system runtime is available'
-print('Verified private Core + Desktop provisioning, real engine startup, active runtime preservation and system-runtime cleanup')
+assert not (runtime/'dotnet').exists(), 'Unexpected private .NET runtime'
+assert not list(engine.rglob('coreclr.dll'))
+assert not (folder/'RuntimeBootstrap.ps1').exists()
+def size(path):
+    return sum(p.stat().st_size for p in path.rglob('*') if p.is_file())
+print('Framework engine bytes:',size(engine),'installed add-on bytes:',size(folder),flush=True)
+print('Verified Framework-only startup, configuration, IPC and no private runtime provisioning',flush=True)

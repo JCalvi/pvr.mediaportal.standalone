@@ -15,7 +15,7 @@ assert api==manifest.find(".//import[@addon='kodi.binary.instance.pvr']").get('v
 assert api=={'21':'8.3.0','22':'9.2.0'}[sys.argv[2]]
 engine=root/'Engine'
 import json
-modern=json.loads((root/'modern-files.json').read_text(encoding='utf-8'))
+modern=json.loads((root/'framework-files.json').read_text(encoding='utf-8'))
 for name in modern['launcher']:
     shutil.copy(engine/name,addon)
 assert manifest.getroot().get('id')==addon.name
@@ -33,23 +33,19 @@ sys.path.insert(0,str(root/'Source'))
 from verify_dependencies import OUTPUTS as DEPENDENCY_OUTPUTS, verify
 verify(engine,root/'dependency-notices')
 shutil.copytree(root/'dependency-notices',addon/'Notices'/'NuGet')
-# Preserve all restored package identities and upstream legal material.
-from modern_notices import collect
-collect(root/'modern-audit',addon/'Notices'/'ModernNuGet')
+# Framework is an operating-system component; signed NuGet notices above remain required.
 
 files += DEPENDENCY_OUTPUTS
 from build_filters import OUTPUTS
 files += [Path(rel).name for rel in OUTPUTS]
 from build_managed import OUTPUTS as MANAGED_OUTPUTS
 files += MANAGED_OUTPUTS
-files+=modern['engine']+['Tuning.zip','Gentle.template','MPStandalone.dll.config','MPStandalone.Setup.dll.config']
+files+=modern['engine']+['Tuning.zip','Gentle.template','MPStandalone.exe.config','MPStandalone.Setup.exe.config']
 files=sorted(set(files))
 assert not any(Path(n).name.startswith(('ModernProbe','CheckKnc','PipeSelfTest','MPStandalone.Bundle')) for n in files)
-assert 'MPStandalone.dll' in files and 'MPStandalone.runtimeconfig.json' in files
-assert 'MPStandalone.Setup.dll' in files and 'TvService.dll' in files
-for name in ('MPStandalone','MPStandalone.Setup'):
-    runtime=json.loads((engine/(name+'.runtimeconfig.json')).read_text())
-    assert runtime['runtimeOptions']['tfm']=='net10.0'
+assert 'MPStandalone.exe' in files and 'MPStandalone.Setup.exe' in files and 'TvService.dll' in files
+assert not any(n.endswith(('.runtimeconfig.json','.deps.json')) or Path(n).name.lower() in ('coreclr.dll','hostfxr.dll','dotnet.exe','runtimebootstrap.ps1') for n in files)
+assert modern['launcher']==['MPStandalone.Bundle.exe']
 with zipfile.ZipFile(addon/'runtime.dat','w',compression=8) as z:
     z.write(root/'Settings.config','Settings.config')
     for name in sorted(files):

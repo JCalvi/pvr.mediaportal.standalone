@@ -124,7 +124,7 @@ def port_source(path,text,assembly):
     if name in ('DeviceDetector.cs','LocalDeviceDetector.cs'):
         # Keep the hash algorithm (persistent device identity), but avoid the
         # obsolete implementation class and dispose the provider.
-        text=text.replace('new SHA1Managed().ComputeHash(data)','SHA1.HashData(data)')
+        text=text.replace('new SHA1Managed().ComputeHash(data)','new SHA1Managed().ComputeHash(data)')
     if assembly=='TvLibrary.Interfaces' and name=='DvbConditionalAccess.cs':
         # The MMI protocol counts bytes, not UTF-16 code units. Match the
         # existing ASCII decoder for CAM enquiries and preserve length fields.
@@ -192,8 +192,8 @@ def port_source(path,text,assembly):
       }''')
     if assembly=='TVLibrary' and name=='FileAccess.cs':
         # Preserve Windows ACL semantics using the modern FileInfo APIs.
-        text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.GetAccessControl(new global::System.IO.FileInfo(\1))',text)
-        text,count_set=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.SetAccessControl\(([^,()]+),\s*([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.SetAccessControl(new global::System.IO.FileInfo(\1), \2)',text)
+        text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.File.GetAccessControl(\1)',text)
+        text,count_set=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.SetAccessControl\(([^,()]+),\s*([^,()]+)\)',r'global::System.IO.File.SetAccessControl(\1, \2)',text)
         if count_get!=1 or count_set!=1: raise ValueError('Unexpected legacy FileAccess ACL calls')
     if assembly=='TvLibrary.Utils' and name=='OSInfo.cs':
         # The diagnostic timestamp is UTC (as documented by its producer).
@@ -222,10 +222,9 @@ def port_source(path,text,assembly):
         text=text.replace(old,'''using (var handler = new System.Net.Http.HttpClientHandler { DefaultProxyCredentials = CredentialCache.DefaultCredentials })
           using (var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) })
           using (var response = client.GetAsync(satUrl).GetAwaiter().GetResult())''')
-        text=text.replace('response.GetResponseStream()', 'response.Content.ReadAsStream()')
-        text=text.replace('            item.Text = itemLine + " saving...";','            response.EnsureSuccessStatusCode();\n            item.Text = itemLine + " saving...";')
-        text=text.replace('catch (WebException WebEx)','catch (System.Net.Http.HttpRequestException WebEx)')
-        text=text.replace('WebEx.Status != WebExceptionStatus.ProtocolError','!WebEx.StatusCode.HasValue')
+        text=text.replace('response.GetResponseStream()', 'response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()')
+        text=text.replace('            item.Text = itemLine + " saving...";','            if (!response.IsSuccessStatusCode) throw new WebException("Satellite HTTP " + response.StatusCode, WebExceptionStatus.ProtocolError);\n            item.Text = itemLine + " saving...";')
+        # Preserve the existing protocol-error handler with Framework HttpClient.
     if name=='AsyncGetRequest.cs':
         start=text.index('      HttpWebRequest request = null;')
         end=text.rindex('\n    }')
@@ -242,7 +241,7 @@ def port_source(path,text,assembly):
           {
             response.EnsureSuccessStatusCode();
             responseCode = response.StatusCode;
-            using (var reader = new StreamReader(response.Content.ReadAsStream()))
+            using (var reader = new StreamReader(response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()))
             {
               string line;
               while ((line = reader.ReadLine()) != null) responseStrings.Add(line);
@@ -372,7 +371,7 @@ def port_source(path,text,assembly):
     private static async System.Threading.Tasks.Task<byte[]> FetchGuideAsync(Uri source)
     {
       if (source.IsFile)
-        return await File.ReadAllBytesAsync(source.LocalPath);
+        return await System.Threading.Tasks.Task.Run(() => File.ReadAllBytes(source.LocalPath));
       if (source.Scheme != Uri.UriSchemeFtp)
         return await GuideClient.GetByteArrayAsync(source);
 
@@ -384,15 +383,14 @@ def port_source(path,text,assembly):
         remoteFileDonwloadTimeoutSecs + " --config -")
       {
         UseShellExecute = false, CreateNoWindow = true,
-        RedirectStandardInput = true, RedirectStandardOutput = true,
-        StandardInputEncoding = new System.Text.UTF8Encoding(false)
+        RedirectStandardInput = true, RedirectStandardOutput = true
       };
       using var ftp = System.Diagnostics.Process.Start(start);
       using var data = new MemoryStream();
       using (var input = ftp.StandardInput)
         await input.WriteLineAsync("url = \"" + source.AbsoluteUri.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
       await ftp.StandardOutput.BaseStream.CopyToAsync(data);
-      await ftp.WaitForExitAsync();
+      await System.Threading.Tasks.Task.Run(() => ftp.WaitForExit());
       if (ftp.ExitCode != 0)
         throw new IOException("FTP download failed with curl exit code " + ftp.ExitCode);
       return data.ToArray();
@@ -579,7 +577,7 @@ def port_source(path,text,assembly):
         text=text.replace('null,600000,Timeout.Infinite))\n                {\n                    PipeWire.SendFrame',
                           'null,limit,Timeout.Infinite))\n                {\n                    PipeWire.SendFrame')
         text=text.replace('new NamedPipeServerStream(PipeWire.Name,PipeDirection.InOut,9,',
-                          'NamedPipeServerStreamAcl.Create(PipeWire.Name,PipeDirection.InOut,9,')
+                          'new NamedPipeServerStream(PipeWire.Name,PipeDirection.InOut,9,')
     if assembly=='TvService' and name=='Service1.cs':
         text=text.replace('using System.Configuration.Install;','')
         # The service installer/SCM shell is not used by the standalone host.

@@ -126,7 +126,7 @@ with po.open('a',encoding='utf-8') as f:
 versions=(sdk/'kodi/versions.h').read_text()
 def define(key):
     return re.search(r'#define\s+'+key+r'\s+"([^"]+)"',versions)[1]
-addon=ET.Element('addon',{'id':'pvr.mediaportal.standalone','name':'MediaPortal PVR Standalone Client','version':'1.0.9','provider-name':'JCalvi'})
+addon=ET.Element('addon',{'id':'pvr.mediaportal.standalone','name':'MediaPortal PVR Standalone Client','version':'1.0.10','provider-name':'JCalvi'})
 req=ET.SubElement(addon,'requires')
 for dep in ['GLOBAL_VERSION_'+k for k in ['MAIN','GENERAL','GUI','FILESYSTEM','NETWORK','TOOLS']]+['INSTANCE_VERSION_PVR']:
     name='ADDON_'+dep

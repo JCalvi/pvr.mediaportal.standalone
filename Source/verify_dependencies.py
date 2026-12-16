@@ -10,8 +10,8 @@ import urllib.request
 from zipfile import ZipFile
 
 PACKAGES = (
-    ('log4net', '3.6.0', 'lib/netstandard2.0/log4net.dll', 'log4net.dll'),
-    ('system.data.sqlite', '2.0.5', 'lib/netstandard2.0/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
+    ('log4net', '3.6.0', 'lib/net462/log4net.dll', 'log4net.dll'),
+    ('system.data.sqlite', '2.0.5', 'lib/net471/System.Data.SQLite.dll', 'System.Data.SQLite.dll'),
     ('sourcegear.sqlite3', '3.55.0', 'runtimes/win-x64/native/e_sqlite3.dll', 'e_sqlite3.dll'),
 )
 OUTPUTS = [row[3] for row in PACKAGES]

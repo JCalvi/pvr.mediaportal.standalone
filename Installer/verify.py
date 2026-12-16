@@ -97,7 +97,7 @@ for path in engine.rglob('*'):
             'Legacy streaming binary: '+str(path))
 # Ensure the shipped controller and service cannot activate the old remoting
 # transport. The framework still contains historical types; check actual metadata.
-for name in ('TvControl.dll','TvService.dll','MPStandalone.dll','MPStandalone.Setup.dll'):
+for name in ('TvControl.dll','TvService.dll','MPStandalone.exe','MPStandalone.Setup.exe'):
     image=dnfile.dnPE(str(engine/name))
     try:
         for ref in image.net.mdtables.TypeRef.rows:
@@ -111,9 +111,9 @@ print('Verified controller, host and configuration have no legacy remoting trans
 from build_filters import OUTPUTS
 from build_managed import OUTPUTS as MANAGED
 required = {Path(p).name for p in OUTPUTS} | set(MANAGED) | {
-    'e_sqlite3.dll','MPStandalone.dll','MPStandalone.Setup.dll','TvService.dll',
-    'MPStandalone.exe','MPStandalone.Setup.exe','MPStandalone.Bundle.dll','MPStandalone.Runtime.dll',
-    'MPStandalone.Bundle.exe','MPStandalone.Bundle.Managed.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
+    'e_sqlite3.dll','MPStandalone.exe','MPStandalone.Setup.exe','TvService.dll',
+    'MPStandalone.Runtime.dll',
+    'MPStandalone.Bundle.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
     'TVLibrary.dll','TVServerKodi.dll','XmlTvImport.dll'}
 for path in engine.rglob('*'):
     if path.suffix.lower() not in ('.dll','.exe','.ax'): continue
@@ -127,25 +127,22 @@ for path in engine.rglob('*'):
                     '32-bit-only managed dependency: '+str(path))
     finally: image.close()
 print('Verified all native and rebuilt managed images are x64')
-bootstrap=dnfile.dnPE(str(engine/'MPStandalone.Bundle.exe'))
-try:
-    require(bootstrap.net is None,'Bootstrap must start without a managed runtime')
-finally: bootstrap.close()
-require((engine/'RuntimeBootstrap.ps1').is_file(),'Missing private runtime provisioning script')
-print('Verified native bootstrap and provisioning script')
-for path in engine.rglob('*.dll'):
-    if path.name in required and path.name!='e_sqlite3.dll' and path.name!='StreamingServer.dll':
+for path in engine.rglob('*'):
+    require(path.name not in ('RuntimeBootstrap.ps1','MPStandalone.Bundle.Managed.exe') and
+            not path.name.endswith(('.runtimeconfig.json','.deps.json')),
+            'Unexpected modern-runtime bootstrap artifact: '+str(path))
+    if path.name in required and path.suffix.lower() in ('.dll','.exe') and path.name!='e_sqlite3.dll':
         image=dnfile.dnPE(str(path))
         try:
-            require(image.net is not None and b'.NETCoreApp,Version=v10.0' in path.read_bytes(),
-                    'Not rebuilt for .NET 10: '+str(path))
+            require(image.net is not None and b'.NETFramework,Version=v4.8' in path.read_bytes(),
+                    'Not rebuilt for Framework 4.8: '+str(path))
         finally: image.close()
-print('Verified modern .NET 10 target framework in rebuilt managed assemblies')
-check_control('MPStandalone.Setup.dll',[6,4,0])
+print('Verified Framework 4.8 managed targets without modern-runtime bootstrap')
+check_control('MPStandalone.Setup.exe',[6,4,0])
 # RTSP URL methods GetStreamingUrl and GetRecordingUrl no longer forward
 # to a slave controller. All remaining assignments must still target loopback.
 check_control('TvService.dll',[8,56,2])
-check_control('MPStandalone.dll',[0,3,0])
+check_control('MPStandalone.exe',[0,3,0])
 for line in (root/'runtime.sha256').read_text().splitlines():
     digest,_,rel=line.split()
     require(hashlib.sha256((engine/rel).read_bytes()).hexdigest()==digest,rel)
