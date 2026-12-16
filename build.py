@@ -44,7 +44,7 @@ def main():
     vs=subprocess.check_output([vswhere,'-latest','-products','*','-requires','Microsoft.Component.MSBuild','-property','installationPath'],text=True).strip()
     compiler=Path(vs)/'MSBuild/Current/Bin/Roslyn/csc.exe'
     framework=pf/'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8'
-    checkout('upstream','MediaPortal/MediaPortal-1','ab977d8b3fc30971b4b1175ee778595e896f45b2',
+    checkout('upstream','MediaPortal/MediaPortal-1','d1f11e283bd918521b1613b3488fe417fa2e5157',
              ['TvEngine3/TVLibrary/'+p for p in ('SetupTv','TvService','Plugins/XmlTvImport')]+['Common-MP-TVE3'])
     run('git','-C','upstream','fetch','--depth=1','--filter=blob:none','origin','refs/tags/Release_1.39.0:refs/tags/Release_1.39.0')
     # MP2 Core3 3.0.24 SQLite business layer.
