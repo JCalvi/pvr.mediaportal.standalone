@@ -97,6 +97,8 @@ def prepare(repo, out):
 
 '''+text[b:]
     text=text.replace('using System.Runtime.Remoting;','')
+    # Rename the surviving named-pipe lifecycle methods, not just their implementations.
+    text=text.replace('StartRemoting()', 'StartControllerPipe()').replace('StopRemoting()', 'StopControllerPipe()')
     text=text.replace('_controller.Init();','RemoteControl.AttachLocal(_controller);\n          _controller.Init();')
     service.write_text(text,encoding='utf-8-sig')
     path=out/'TVController.cs'
