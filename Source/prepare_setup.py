@@ -108,7 +108,14 @@ def prepare_setup(repo, mp2, out):
               target = DsFindPin.ByDirection(previewRenderer, PinDirection.Input, 0);
               renderHr = _graphBuilder.ConnectDirect(pins[0], input, null);
               PreviewLog("TsReader to decoder=" + renderHr.ToString("X8"));
-              if (renderHr >= 0)
+              if (renderHr < 0)
+              {
+                // Let DirectShow select an alternative MPEG-2 decoder while retaining EVR.
+                _graphBuilder.RemoveFilter(decoder);
+                renderHr = _graphBuilder.Render(pins[0]);
+                PreviewLog("Alternative video decoder Render=" + renderHr.ToString("X8"));
+              }
+              else
               {
                 renderHr = _graphBuilder.ConnectDirect(output, target, null);
                 PreviewLog("Decoder to renderer=" + renderHr.ToString("X8"));
