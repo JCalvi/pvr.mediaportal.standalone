@@ -115,7 +115,7 @@ def prepare(repo, out):
 
     import backports
     backports.service(repo,out)
-    change("Service1.cs","public int pt_y;","public int pt_y;\n      public int lPrivate;")
+    # Upstream 1.39 already includes MSG.lPrivate; do not append it twice.
     # Embedded TVE3 must compare plugin requirements to TvService, not the host.
     # Match the MP2 service calling convention. The compatibility check stays enabled.
     change('PluginLoader.cs','CompatibilityManager.IsPluginCompatible(t)',
