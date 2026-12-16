@@ -39,16 +39,42 @@ def prepare_setup(repo, mp2, out):
             import re
             text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton1\b',line))
         if rel.lower()=='sections/player.cs':
-            # Preload the classic windowed renderer rather than relying on automatic renderer selection.
+            # Preload the Enhanced Video Renderer rather than relying on automatic renderer selection.
             anchor='      Log.Info("TSReaderPlayer:render TsReader outputs");'
             if text.count(anchor)!=1: raise ValueError('Unexpected preview graph')
             text=text.replace(anchor,anchor+'''
-      IBaseFilter previewRenderer = (IBaseFilter)new VideoRenderer();
+      IBaseFilter previewRenderer = (IBaseFilter)System.Activator.CreateInstance(System.Type.GetTypeFromCLSID(new System.Guid("FA10746C-9B63-4B6C-BC49-FC300EA5F256"), true));
       int rendererHr = _graphBuilder.AddFilter(previewRenderer, "Preview Video Renderer");
-      PreviewLog("Add renderer=" + rendererHr.ToString("X8"));
+      PreviewLog("Add EVR=" + rendererHr.ToString("X8"));
+      if (rendererHr < 0) System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(rendererHr);
+      IMFVideoDisplayControl display;
+      System.Guid service = new System.Guid("1092A86C-AB1A-459A-A336-831FBC4D11FF"), iid = typeof(IMFVideoDisplayControl).GUID;
+      int serviceHr = ((IMFGetService)previewRenderer).GetService(ref service, ref iid, out display);
+      PreviewLog("EVR GetService=" + serviceHr.ToString("X8"));
+      if (serviceHr >= 0) { _display = display; PreviewLog("EVR SetVideoWindow=" + _display.SetVideoWindow(form.Handle).ToString("X8")); ResizeToParent(); }
       ''')
             anchor='    public bool Play(string fileName, Form form)'
-            text=text.replace(anchor,'''    private static void PreviewLog(string message)
+            text=text.replace(anchor,'''    [ComImport, Guid("FA993888-4383-415A-A930-DD472A8CF6F7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMFGetService
+    {
+      [PreserveSig] int GetService([In] ref System.Guid service, [In] ref System.Guid iid, [MarshalAs(UnmanagedType.Interface)] out IMFVideoDisplayControl display);
+    }
+    [ComImport, Guid("A490B1E4-AB84-4D31-A1B2-181E03B1077A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMFVideoDisplayControl
+    {
+      [PreserveSig] int GetNativeVideoSize(System.IntPtr a, System.IntPtr b);
+      [PreserveSig] int GetIdealVideoSize(System.IntPtr a, System.IntPtr b);
+      [PreserveSig] int SetVideoPosition(System.IntPtr source, ref PreviewRect destination);
+      [PreserveSig] int GetVideoPosition(System.IntPtr a, System.IntPtr b);
+      [PreserveSig] int SetAspectRatioMode(int mode);
+      [PreserveSig] int GetAspectRatioMode(out int mode);
+      [PreserveSig] int SetVideoWindow(System.IntPtr hwnd);
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PreviewRect { public int left, top, right, bottom; }
+    private IMFVideoDisplayControl _display;
+
+    private static void PreviewLog(string message)
     {
       try
       {
@@ -110,6 +136,16 @@ def prepare_setup(repo, mp2, out):
         PreviewLog("pin " + pinInfo.name + " Render=" + renderHr.ToString("X8") + " ConnectedTo=" + connectedHr.ToString("X8"));
         if (peer != null) Release.ComObject(peer);
         if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);''')
+            text=text.replace('      _videoWin = _graphBuilder as IVideoWindow;', '      _videoWin = null;')
+            text=text.replace('    public void Stop()\n    {','    public void Stop()\n    {\n      if (_display != null) { Release.ComObject(_display); _display = null; }')
+            text=text.replace('    public void ResizeToParent()\n    {','''    public void ResizeToParent()
+    {
+      if (_display != null)
+      {
+        PreviewRect rect = new PreviewRect { right = _form.ClientSize.Width, bottom = _form.ClientSize.Height };
+        PreviewLog("EVR SetVideoPosition=" + _display.SetVideoPosition(System.IntPtr.Zero, ref rect).ToString("X8"));
+        return;
+      }''')
             text=text.replace('      Release.ComObject(enumPins);','      Release.ComObject(enumPins);\n      Release.ComObject(previewRenderer);')
             text=text.replace('        _videoWin.put_Visible(OABool.True);','')
             text=text.replace('        _videoWin.put_Owner(form.Handle);','        Log.WriteFile("Preview: Owner={0:X8}", _videoWin.put_Owner(form.Handle));')
