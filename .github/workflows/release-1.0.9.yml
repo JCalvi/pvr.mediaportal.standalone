@@ -1,4 +1,5 @@
 name: Publish standalone 1.0.9
+# Select exact official runtime archives; retain full smoke tests.
 on:
   push:
     branches: [main]

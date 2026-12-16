@@ -220,6 +220,10 @@ try:
     # must not delete its loaded runtime.
     subprocess.run([bundle,'--stage'],timeout=45,check=True)
     assert private.exists(), 'Private runtime removed while engine was active'
+except Exception:
+    log=root/'Log'/'RuntimeBootstrap.log'
+    if log.exists(): print(log.read_text(encoding='utf-8',errors='replace')[-12000:],flush=True)
+    raise
 finally:
     subprocess.run([host,'--stop'],timeout=40,check=True)
 subprocess.run([bundle,'--stage'],timeout=45,check=True)

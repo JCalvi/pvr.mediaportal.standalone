@@ -101,14 +101,14 @@ function Install-LatestRuntime {
     if ($version -notmatch '^10\.0\.\d+$') { throw 'Invalid Microsoft runtime version' }
     $release = @($metadata.releases | Where-Object { $_.windowsdesktop.version -eq $version })
     if ($release.Count -ne 1) { throw 'Missing Windows Desktop runtime release metadata' }
-    $file = @($release[0].windowsdesktop.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -like '*.zip' })
-    if ($file.Count -ne 1 -or $file[0].hash -notmatch '^[0-9a-fA-F]{128}$') { throw 'Missing x64 runtime archive or SHA-512' }
     $expected = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x64.zip"
-    if ($file[0].url -cne $expected) { throw 'Unexpected Microsoft download URL' }
-    $core = @($release[0].runtime.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -like '*.zip' })
-    if ($core.Count -ne 1 -or $core[0].hash -notmatch '^[0-9a-fA-F]{128}$' -or $release[0].runtime.version -ne $version) { throw 'Missing matching x64 .NET Core runtime archive or SHA-512' }
+    $file = @($release[0].windowsdesktop.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -ceq $expected })
+    if ($file.Count -ne 1 -or $file[0].hash -notmatch '^[0-9a-fA-F]{128}$') { throw 'Missing x64 runtime archive or SHA-512' }
     $coreUrl = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$version/dotnet-runtime-$version-win-x64.zip"
-    if ($core[0].url -cne $coreUrl) { throw 'Unexpected Microsoft Core Runtime download URL' }
+    # The runtime metadata also lists apphost packs for win-x64; select the
+    # exact runtime archive, rather than every x64 ZIP.
+    $core = @($release[0].runtime.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -ceq $coreUrl })
+    if ($core.Count -ne 1 -or $core[0].hash -notmatch '^[0-9a-fA-F]{128}$' -or $release[0].runtime.version -ne $version) { throw 'Missing matching x64 .NET Core runtime archive or SHA-512' }
     $target = Join-Path $cache $version
     if (Test-Path -LiteralPath $target) {
         Assert-PlainDirectory $target
