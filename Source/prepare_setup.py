@@ -109,8 +109,8 @@ def prepare_setup(repo, mp2, out):
         Release.ComObject(filters);
       }
       _videoWin = _display == null ? _graphBuilder as IVideoWindow : null;''')
-            text=text.replace('    public void Stop()\\n    {','    public void Stop()\\n    {\\n      if (_display != null) { Release.ComObject(_display); _display = null; }')
-            text=text.replace('    public void ResizeToParent()\\n    {','''    public void ResizeToParent()
+            text=text.replace('    public void Stop()\n    {','    public void Stop()\n    {\n      if (_display != null) { Release.ComObject(_display); _display = null; }')
+            text=text.replace('    public void ResizeToParent()\n    {','''    public void ResizeToParent()
     {
       if (_display != null)
       {
@@ -120,7 +120,7 @@ def prepare_setup(repo, mp2, out):
       }
       if (_videoWin == null) return;''')
             text=text.replace('        _videoWin.put_Visible(OABool.True);','')
-            text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\\n      if (_videoWin != null) _videoWin.put_Visible(OABool.True);')
+            text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\n      if (_videoWin != null) _videoWin.put_Visible(OABool.True);')
         if rel=='Sections/TvRecording.cs':
             text=text.replace('InitializeComponent();','InitializeComponent(); tabControl1.TabPages.Remove(tpDiskQuota);')
             a=text.index('      int serverId = 1;',text.index('private static int GetServerId()'))
