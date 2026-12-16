@@ -3,8 +3,8 @@ from pathlib import Path
 import shutil, subprocess, sys, re
 
 def prepare(repo, out):
-    if subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip() != 'ab977d8b3fc30971b4b1175ee778595e896f45b2':
-        raise ValueError('Use a clean MediaPortal-1 Release_1.32.0 checkout')
+    if subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip() != 'd1f11e283bd918521b1613b3488fe417fa2e5157':
+        raise ValueError('Use a clean MediaPortal-1 Release_1.39.0 checkout')
     src=repo/'TvEngine3/TVLibrary/TvService'
     shutil.copytree(src,out,ignore=shutil.ignore_patterns('bin','obj'))
     (out/'SolutionInfo.cs').write_bytes(subprocess.check_output(['git','-C',str(repo),'show','HEAD:Common-MP-TVE3/SolutionInfo.cs']))
