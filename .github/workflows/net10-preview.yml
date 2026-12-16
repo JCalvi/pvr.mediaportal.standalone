@@ -32,6 +32,16 @@ jobs:
           dotnet --info
           dotnet --list-runtimes
           if (!(dotnet --list-runtimes | Select-String 'Microsoft.WindowsDesktop.App 10\.0\.')) { throw 'Missing .NET 10 Windows Desktop runtime' }
+      - name: Check build script syntax before compiling
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m compileall -q Source PVR Installer build.py
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/PVR/Bootstrap/RuntimeBootstrap.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count) { $errors | Out-String | Write-Error }
       - name: Recover exact non-binary inputs
         shell: pwsh
         run: |
