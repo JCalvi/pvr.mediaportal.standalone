@@ -15,6 +15,8 @@ namespace TvControl
         static readonly IController proxy=new GeneratedController();
         static bool connected;
         public static void AttachLocal(IController controller){local=controller;}
+        // Upstream 1.39 registers its in-process controller through this setter.
+        public static IController InstanceLocal {set{AttachLocal(value);}}
         public static void Clear(){connected=false;}
         public static string HostName {get{return "127.0.0.1";}set{/* standalone only */}}
         public static int TimeOut {get;set;}
