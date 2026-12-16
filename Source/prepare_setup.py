@@ -39,20 +39,6 @@ def prepare_setup(repo, mp2, out):
             import re
             text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton1\b',line))
         if rel.lower()=='sections/player.cs':
-            # Preload the Enhanced Video Renderer rather than relying on automatic renderer selection.
-            anchor='      Log.Info("TSReaderPlayer:render TsReader outputs");'
-            if text.count(anchor)!=1: raise ValueError('Unexpected preview graph')
-            text=text.replace(anchor,anchor+'''
-      IBaseFilter previewRenderer = (IBaseFilter)System.Activator.CreateInstance(System.Type.GetTypeFromCLSID(new System.Guid("FA10746C-9B63-4B6C-BC49-FC300EA5F256"), true));
-      int rendererHr = _graphBuilder.AddFilter(previewRenderer, "Preview Video Renderer");
-      PreviewLog("Add EVR=" + rendererHr.ToString("X8"));
-      if (rendererHr < 0) System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(rendererHr);
-      IMFVideoDisplayControl display;
-      System.Guid service = new System.Guid("1092A86C-AB1A-459A-A336-831FBC4D11FF"), iid = typeof(IMFVideoDisplayControl).GUID;
-      int serviceHr = ((IMFGetService)previewRenderer).GetService(ref service, ref iid, out display);
-      PreviewLog("EVR GetService=" + serviceHr.ToString("X8"));
-      if (serviceHr >= 0) { _display = display; PreviewLog("EVR SetVideoWindow=" + _display.SetVideoWindow(form.Handle).ToString("X8")); ResizeToParent(); }
-      ''')
             anchor='    public bool Play(string fileName, Form form)'
             text=text.replace(anchor,'''    [ComImport, Guid("FA993888-4383-415A-A930-DD472A8CF6F7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMFGetService
@@ -86,78 +72,55 @@ def prepare_setup(repo, mp2, out):
     }
 
 '''+anchor)
-            # Diagnose intelligent-connect failures and attach the video window after Run.
+            # Let registered x64 DirectShow filters select codecs and renderer.
             old='        _graphBuilder.Render(pins[0]);'
             if text.count(old)!=1: raise ValueError('Unexpected preview Render')
             text=text.replace(old,'''        PinInfo pinInfo;
-        int infoHr = pins[0].QueryPinInfo(out pinInfo);
-        int renderHr;
-        if (pinInfo.name == "Video")
+        pins[0].QueryPinInfo(out pinInfo);
+        int renderHr = pinInfo.name == "Subtitle" ? 0 : _graphBuilder.Render(pins[0]);
+        PreviewLog("pin " + pinInfo.name + " Render=" + renderHr.ToString("X8"));
+        if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);
+        if (pinInfo.name == "Video" && renderHr < 0)
+          MessageBox.Show("Preview video could not be rendered. Install compatible 64-bit DirectShow decoders (for example LAV Filters). Error: " + renderHr.ToString("X8"), "TV Preview");''')
+            text=text.replace('      _videoWin = _graphBuilder as IVideoWindow;', '''      IEnumFilters filters;
+      if (_graphBuilder.EnumFilters(out filters) >= 0)
+      {
+        IBaseFilter[] items = new IBaseFilter[1];
+        while (filters.Next(1, items, System.IntPtr.Zero) == 0)
         {
-          IBaseFilter decoder = null;
-          IPin input = null, output = null, target = null;
           try
           {
-            decoder = (IBaseFilter)System.Activator.CreateInstance(System.Type.GetTypeFromCLSID(new System.Guid("212690FB-83E5-4526-8FD7-74478B7939CD"), true));
-            renderHr = _graphBuilder.AddFilter(decoder, "Explicit Microsoft Video Decoder");
-            PreviewLog("Decoder AddFilter=" + renderHr.ToString("X8"));
-            if (renderHr >= 0)
+            IMFGetService provider = items[0] as IMFGetService;
+            if (provider != null)
             {
-              input = DsFindPin.ByDirection(decoder, PinDirection.Input, 0);
-              output = DsFindPin.ByDirection(decoder, PinDirection.Output, 0);
-              target = DsFindPin.ByDirection(previewRenderer, PinDirection.Input, 0);
-              renderHr = _graphBuilder.ConnectDirect(pins[0], input, null);
-              PreviewLog("TsReader to decoder=" + renderHr.ToString("X8"));
-              if (renderHr < 0)
+              System.Guid service = new System.Guid("1092A86C-AB1A-459A-A336-831FBC4D11FF"), iid = typeof(IMFVideoDisplayControl).GUID;
+              IMFVideoDisplayControl display;
+              if (provider.GetService(ref service, ref iid, out display) >= 0 && display != null)
               {
-                // Let DirectShow select an alternative MPEG-2 decoder while retaining EVR.
-                _graphBuilder.RemoveFilter(decoder);
-                renderHr = _graphBuilder.Render(pins[0]);
-                PreviewLog("Alternative video decoder Render=" + renderHr.ToString("X8"));
-              }
-              else
-              {
-                renderHr = _graphBuilder.ConnectDirect(output, target, null);
-                PreviewLog("Decoder to renderer=" + renderHr.ToString("X8"));
+                _display = display;
+                PreviewLog("Selected renderer SetVideoWindow=" + _display.SetVideoWindow(form.Handle).ToString("X8"));
+                ResizeToParent();
+                break;
               }
             }
           }
-          catch (System.Exception ex)
-          {
-            renderHr = System.Runtime.InteropServices.Marshal.GetHRForException(ex);
-            PreviewLog("Explicit video exception=" + ex.ToString());
-          }
-          finally
-          {
-            if (input != null) Release.ComObject(input);
-            if (output != null) Release.ComObject(output);
-            if (target != null) Release.ComObject(target);
-            if (decoder != null) Release.ComObject(decoder);
-          }
+          finally { Release.ComObject(items[0]); }
         }
-        else if (pinInfo.name == "Subtitle") renderHr = 0;
-        else renderHr = _graphBuilder.Render(pins[0]);
-        IPin peer;
-        int connectedHr = pins[0].ConnectedTo(out peer);
-        Log.WriteFile("Preview: pin {0} info={1:X8} Render={2:X8} ConnectedTo={3:X8}", pinInfo.name, infoHr, renderHr, connectedHr);
-        PreviewLog("pin " + pinInfo.name + " Render=" + renderHr.ToString("X8") + " ConnectedTo=" + connectedHr.ToString("X8"));
-        if (peer != null) Release.ComObject(peer);
-        if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);''')
-            text=text.replace('      _videoWin = _graphBuilder as IVideoWindow;', '      _videoWin = null;')
-            text=text.replace('    public void Stop()\n    {','    public void Stop()\n    {\n      if (_display != null) { Release.ComObject(_display); _display = null; }')
-            text=text.replace('    public void ResizeToParent()\n    {','''    public void ResizeToParent()
+        Release.ComObject(filters);
+      }
+      _videoWin = _display == null ? _graphBuilder as IVideoWindow : null;''')
+            text=text.replace('    public void Stop()\\n    {','    public void Stop()\\n    {\\n      if (_display != null) { Release.ComObject(_display); _display = null; }')
+            text=text.replace('    public void ResizeToParent()\\n    {','''    public void ResizeToParent()
     {
       if (_display != null)
       {
         PreviewRect rect = new PreviewRect { right = _form.ClientSize.Width, bottom = _form.ClientSize.Height };
-        PreviewLog("EVR SetVideoPosition=" + _display.SetVideoPosition(System.IntPtr.Zero, ref rect).ToString("X8"));
+        _display.SetVideoPosition(System.IntPtr.Zero, ref rect);
         return;
-      }''')
-            text=text.replace('      Release.ComObject(enumPins);','      Release.ComObject(enumPins);\n      Release.ComObject(previewRenderer);')
+      }
+      if (_videoWin == null) return;''')
             text=text.replace('        _videoWin.put_Visible(OABool.True);','')
-            text=text.replace('        _videoWin.put_Owner(form.Handle);','        Log.WriteFile("Preview: Owner={0:X8}", _videoWin.put_Owner(form.Handle));')
-            text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\n      if (_videoWin != null) Log.WriteFile("Preview: Visible={0:X8}", _videoWin.put_Visible(OABool.True));')
-            text=text.replace('      _videoWin.SetWindowPosition(_form.ClientRectangle.X','      if (_videoWin == null) return;\n      _videoWin.SetWindowPosition(_form.ClientRectangle.X')
+            text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\\n      if (_videoWin != null) _videoWin.put_Visible(OABool.True);')
         if rel=='Sections/TvRecording.cs':
             text=text.replace('InitializeComponent();','InitializeComponent(); tabControl1.TabPages.Remove(tpDiskQuota);')
             a=text.index('      int serverId = 1;',text.index('private static int GetServerId()'))
