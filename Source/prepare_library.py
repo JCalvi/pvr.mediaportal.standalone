@@ -179,7 +179,10 @@ namespace TvLibrary.Implementations
     # Compile that GPL source directly; keep the satellite motor settings.
     profile='TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode/Xml.cs'
     subprocess.run(['git','-C',str(repo),'sparse-checkout','add','TvEngine3/TVLibrary/Plugins/WebEPG/WebEPG/MPCode'],check=True)
-    sources.append(repo/profile)
+    # Copy only the required satellite XML helper into the isolated source tree.
+    satellite_xml=lib/'SatelliteProfileXml.cs'
+    shutil.copyfile(repo/profile,satellite_xml)
+    sources.append(satellite_xml)
     # These old imports are not needed by shared digital graph implementations.
     for path in (hybrid,base):
         text=path.read_text(encoding='utf-8-sig')

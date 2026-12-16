@@ -123,7 +123,7 @@ def prepare(repo, out):
     change('PluginLoader.cs','CompatibilityManager.IsPluginCompatible(t)',
            'CompatibilityManager.IsPluginCompatible(t, true)')
     change('PluginLoader.cs','System.IO.Directory.GetFiles("plugins", "*.dll")',
-           'System.IO.Directory.GetFiles(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins"), "*.dll")')
+           'new[] { System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins", "TVServerKodi.dll"), System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins", "XmlTvImport.dll") }')
     shutil.copyfile(Path(__file__).with_name('LocalNetwork.cs'),out/'LocalNetwork.cs')
     # One local master. Never follow a card or recording to a network controller.
     for path in out.rglob('*.cs'):
@@ -138,6 +138,15 @@ def prepare(repo, out):
     a=text.index('      if (hostName == "127.0.0.1")')
     b=text.index('\n    }',a)
     text=text[:a]+'      return hostName == "127.0.0.1";'+text[b:]
+    # Host has already normalised the database to one local server. Do not discover or create slaves.
+    a=text.index('        // find ourself')
+    b=text.index('        _maxFreeCardsToTry',a)
+    text=text[:a]+'''        if (servers.Count != 1 || servers[0].HostName != "127.0.0.1" || !servers[0].IsMaster)
+          throw new InvalidOperationException("Expected exactly one local standalone TV server.");
+        _ourServer = servers[0];
+        _isMaster = true;
+
+'''+text[b:]
     a=text.index('        //log all local ip')
     b=text.index('        //get all registered servers',a)
     text=text[:a]+text[b:]
@@ -195,6 +204,7 @@ def prepare(repo, out):
         ('public int StreamingPort', 'get { return 0; }'),
         ('public List<RtspClient> StreamingClients', 'get { return new List<RtspClient>(); }'),
         ('public int ActiveStreams', 'get { return 0; }'),
+        ('public byte[] GetRecordingThumbnail(string thumbnailFilename)', 'return Array.Empty<byte>();'),
     ):
         pos=text.index(signature)
         text=remove_block(text,signature)
@@ -202,6 +212,10 @@ def prepare(repo, out):
     # The legacy interface DTO lives in TvLibrary.Interfaces, not the removed server.
     text=text.replace('List<RtspClient>', 'List<TvLibrary.Streaming.RtspClient>')
     text=text.replace('RtspStreaming.DefaultPort','554')
+    text=text.replace('        Log.Info("Controller: setup streaming");','')
+    # SCM installer and designer files are never compiled; remove them from the prepared tree.
+    for obsolete in ('ProjectInstaller.cs','ProjectInstaller.Designer.cs','Service1.Designer.cs'):
+        (out/obsolete).unlink(missing_ok=True)
     text=text.replace('using TvLibrary.Streaming;\n','')
     if '_streamer' in text: raise ValueError('Remaining streaming controller reference')
     path.write_text(text.replace('PathManager.GetDataPath','(string)AppDomain.CurrentDomain.GetData("KodiTV.DataPath")'),encoding='utf-8-sig')

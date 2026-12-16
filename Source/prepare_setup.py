@@ -282,6 +282,20 @@ def prepare_setup(repo, mp2, out):
       buttonTimeShiftBrowse.Enabled = buttonSameTimeshiftFolder.Enabled = false;''')
         if rel=='PluginLoader.cs':
             text=text.replace('CompatibilityManager.IsPluginCompatible(t)','CompatibilityManager.IsPluginCompatible(t, true)')
+            a=text.index('        if (System.IO.Directory.Exists("plugins"))')
+            b=text.index('      }\n      catch',a)
+            text=text[:a]+'''        foreach (string name in new[] { "TVServerKodi.dll", "XmlTvImport.dll" })
+          LoadPlugin(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "Plugins", name));
+'''+text[b:]
+        if rel=='Sections/TvRecording.cs':
+            # No generation service: don't expose or persist thumbnail settings.
+            text=text.replace('InitializeComponent();','InitializeComponent(); groupBox5.Visible = false;')
+            a=text.index('      checkBoxTVThumbs.Checked = (layer.GetSetting("TVThumbnailsEnabled"')
+            b=text.index('\n    }',a)
+            text=text[:a]+text[b:]
+            a=text.index('      setting = layer.GetSetting("TVThumbnailsEnabled"')
+            b=text.index('\n    }',a)
+            text=text[:a]+text[b:]
         dest=out/rel
         dest.parent.mkdir(exist_ok=True,parents=True)
         dest.write_text(text,encoding='utf-8-sig')
