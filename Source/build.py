@@ -61,8 +61,22 @@ with tempfile.TemporaryDirectory() as tmp:
     build_managed(args.mp1_source.resolve(), Path(tmp)/'managed', compile_cs)
     from prepare_business import build_business
     build_business(args.mp1_source.resolve(), Path(tmp)/'business', compile_cs)
-    from prepare_library import build_library
-    build_library(args.mp1_source.resolve(),Path(tmp)/'library',compile_cs)
+    import prepare_library
+    import hashlib
+    import inspect
+    library_script = Path(prepare_library.__file__).resolve()
+    print('TVLibrary preparation script:', library_script, 'SHA256:', hashlib.sha256(library_script.read_bytes()).hexdigest(), flush=True)
+    print('TVLibrary preparation upstream:', subprocess.check_output(['git','-C',str(args.mp1_source.resolve()),'rev-parse','HEAD'],text=True).strip(), flush=True)
+    build_library = prepare_library.build_library
+    try:
+        build_library(args.mp1_source.resolve(),Path(tmp)/'library',compile_cs)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print('Actual TVLibrary preparation implementation:\n'+inspect.getsource(build_library), flush=True)
+        raise
+    # completed library preparation
+    # build_library(args.mp1_source.resolve(),Path(tmp)/'library',compile_cs)
     if os.environ.get('GITHUB_ACTIONS') == 'true':
         check=engine/'CheckKnc.exe'
         compile_cs(check.name,[root/'Source/CheckKnc.cs'],'','')
