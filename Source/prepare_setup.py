@@ -194,6 +194,10 @@ def prepare_setup(repo, mp2, out):
             for y in (43,66,89,112):
                 text=text.replace('new System.Drawing.Point(7, '+str(y)+');','new System.Drawing.Point(7, '+str(y-23)+');')
             text=text.replace('new System.Drawing.Point(8, 158);','new System.Drawing.Point(8, 112);')
+        if rel=='Sections/Project.cs':
+            old='labelVersion2.Text = versionInfo.FileVersion +'
+            if text.count(old)!=1: raise ValueError('Unexpected Setup version label')
+            text=text.replace(old,'labelVersion2.Text = "1.39.0-1.0.8" +')
         if rel=='SettingsForm.cs':
             a=text.index('        bool isLocal = (server.HostName')
             b=text.index('        cardPage =',a)
