@@ -77,6 +77,9 @@ def port_source(path,text,assembly):
         catch {}
       }'''
         if name!='DigitalDevices.cs':
+            # 1.39.0 Twinhan formats the empty catch as `catch { }`.
+            if name=='Twinhan.cs' and text.count(old)==0:
+                old=old.replace('catch {}','catch { }')
             if text.count(old)!=1: raise ValueError('Unexpected CI disposal '+name)
             text=text.replace(old,stop if name=='Twinhan.cs' else '      StopCiHandlerThread();')
         text=text.replace('catch (ThreadAbortException) {}','')
