@@ -56,7 +56,7 @@ jobs:
           python -m pip install dnfile==0.18.0 dncil==1.0.2
           python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
           python PVR/smoke.py native
-          $name = "pvr.mediaportal.standalone-1.0.8-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          $name = "pvr.mediaportal.standalone-1.0.9-Kodi${{ matrix.kodi }}-windows-x64.zip"
           if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
       - uses: actions/upload-artifact@v6
         with:

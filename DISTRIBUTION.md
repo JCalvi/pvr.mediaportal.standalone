@@ -2,7 +2,7 @@
 
 This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-## 1.0.8 x64 release
+## 1.0.9 x64 release
 
 All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
@@ -35,3 +35,7 @@ Both x64 Kodi targets passed native architecture verification, SQLite, DirectSho
 Additional Microsoft SDK package references are version-pinned and restored from NuGet with signature verification required. The release package includes restored dependency locks, upstream NuGet package metadata and licence/notice files. The framework-dependent engine does not redistribute the Desktop Runtime: the bootstrap downloads it separately from Microsoft and verifies the published SHA-512. See SOURCE.md for source locations.
 
 Build #72 passed both Kodi targets with zero warnings and errors; native bootstrap selection with an installed runtime, IPC, clean database initialization, backup and simulated upgrade/rollback passed. Physical hardware regression, production database migration, XMLTV network download and provisioning on a clean PC remain unverified. Release publication was authorised by the project owner. This is not a claim of complete hardware or legal validation.
+
+## 1.0.9 runtime bootstrap hotfix
+
+Provision both official Microsoft x64 Core and Desktop runtime archives, check their SHA-512 hashes, and remove unused verified private runtime copies when a compatible system installation is present. Release validation includes forced private provisioning on CI. The physical tuner and production-profile tests remain separate.

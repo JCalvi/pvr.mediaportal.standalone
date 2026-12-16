@@ -119,7 +119,7 @@ def compile_cs(output,sources,references,framework,extra=()):
         ET.SubElement(items,'Compile',Include=str(platform))
         if name in ('MPStandalone','MPStandalone.Setup','MPStandalone.Bundle'):
             version=srcdir/'StandaloneVersion.cs'
-            version.write_text('[assembly: System.Reflection.AssemblyProduct("MediaPortal TV Server Standalone")]\n[assembly: System.Reflection.AssemblyFileVersion("1.39.0.0")]\n[assembly: System.Reflection.AssemblyInformationalVersion("1.39.0-1.0.8")]\n',encoding='utf-8')
+            version.write_text('[assembly: System.Reflection.AssemblyProduct("MediaPortal TV Server Standalone")]\n[assembly: System.Reflection.AssemblyFileVersion("1.39.0.0")]\n[assembly: System.Reflection.AssemblyInformationalVersion("1.39.0-1.0.9")]\n',encoding='utf-8')
             ET.SubElement(items,'Compile',Include=str(version))
         for opt in extra:
             if opt.startswith('-define:'):

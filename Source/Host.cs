@@ -337,7 +337,7 @@ namespace KodiTV
             // Avoid creating a second PVR user. Disconnecting a PVR client
             // runs StopTimeshift under the shared plugin command mutex.
             TvControl.RemoteControl.HostName = "127.0.0.1";
-            Report("MediaPortal PVR Standalone 1.0.8 .NET 10 x64. TV control host: " + TvControl.RemoteControl.HostName);
+            Report("MediaPortal PVR Standalone 1.0.9 .NET 10 x64. TV control host: " + TvControl.RemoteControl.HostName);
             bool listening = false;
             for (int i = 0; i < 50 && worker.IsAlive; i++)
             {

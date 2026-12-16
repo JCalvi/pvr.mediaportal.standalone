@@ -1,6 +1,6 @@
 # Corresponding source and build instructions
 
-This is the source map for MediaPortal PVR Standalone Client 1.0.8 (x64 only). The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. The release tag v1.0.8 and attached source ZIP will contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
+This is the source map for MediaPortal PVR Standalone Client 1.0.9 (x64 only). The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. The release tag v1.0.9 and attached source ZIP will contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
 
 | Component | Exact source |
 | --- | --- |

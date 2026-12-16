@@ -9,7 +9,7 @@ folder=Path(sys.argv[1]).resolve()/'installed'/'pvr.mediaportal.standalone'
 version=(folder/'runtime.version').read_text().strip()
 runtime=root/'Runtime'
 engine=runtime/version/'Engine'
-assert version=='1.0.8'
+assert version=='1.0.9'
 assert (engine.parent/'.payload-sha256').read_text().strip()==hashlib.sha256((folder/'runtime.dat').read_bytes()).hexdigest().upper()
 host=engine/'MPStandalone.exe'
 bundle=folder/'MPStandalone.Bundle.exe'
@@ -115,14 +115,14 @@ try:
     upgrade=folder.parent/'upgrade'
     upgrade.mkdir()
     shutil.copy2(bundle,upgrade/bundle.name)
-    (upgrade/'runtime.version').write_text('1.0.9')
+    (upgrade/'runtime.version').write_text('1.0.10')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
     for suffix in ('.Managed.exe','.dll','.deps.json','.runtimeconfig.json'):
         shutil.copy2(folder/('MPStandalone.Bundle'+suffix),upgrade/('MPStandalone.Bundle'+suffix))
     shutil.copy2(folder/'RuntimeBootstrap.ps1',upgrade/'RuntimeBootstrap.ps1')
     # Staging a different version while current engine runs is safe.
     assert subprocess.run([upgrade/bundle.name,'--start'],timeout=425).returncode==131072+9596
-    assert previous.exists() and (runtime/'1.0.9').exists()
+    assert previous.exists() and (runtime/'1.0.10').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
     # Use a real .NET 10 test process; Windows PowerShell 5.1 cannot load these assemblies.
     probe=Path(__file__).resolve().parents[1]/'Engine/ModernProbe.exe'
@@ -184,7 +184,7 @@ Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -eq $ui.Id } | ForEach-Obje
             subprocess.run([host,'--stop'],timeout=40,check=True)
             assert lines.read(1)==b'', 'Listener did not close idle client'
     start()
-    assert previous.exists() and not (runtime/'1.0.9').exists(), 'Unstarted upgrade must not displace rollback'
+    assert previous.exists() and not (runtime/'1.0.10').exists(), 'Unstarted upgrade must not displace rollback'
     # Preserve diagnostic dumps when verbose logging is enabled.
     subprocess.run([host,'--stop'],timeout=40,check=True)
     settings=root/'Settings.config'

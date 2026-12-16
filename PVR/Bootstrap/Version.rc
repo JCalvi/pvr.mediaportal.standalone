@@ -1,7 +1,7 @@
 #include <windows.h>
 1 VERSIONINFO
  FILEVERSION 1,39,0,0
- PRODUCTVERSION 1,39,0,8
+ PRODUCTVERSION 1,39,0,9
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -12,7 +12,7 @@ BEGIN
    VALUE "FileDescription", "MediaPortal TV Server Standalone Bootstrap\0"
    VALUE "FileVersion", "1.39.0.0\0"
    VALUE "ProductName", "MediaPortal TV Server Standalone\0"
-   VALUE "ProductVersion", "1.39.0-1.0.8\0"
+   VALUE "ProductVersion", "1.39.0-1.0.9\0"
   END
  END
  BLOCK "VarFileInfo"

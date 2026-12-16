@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9 — Private runtime hotfix
+
+- Download matching .NET Core and Windows Desktop x64 archives separately, verify both SHA-512 checksums and combine them into the private runtime.
+- Prefer system-wide .NET 10 and remove unused verified private runtime copies when safe; preserve active engine/configuration sessions.
+- Exercise real private runtime provisioning, engine startup and cleanup in CI even when a system runtime is installed.
+- Install the pinned .NET 10 SDK in the auxiliary dependency and public-input workflows.
+
 ## 1.0.8 — .NET 10 / TVE3 1.39.0
 
 - Upgrade the controller, setup UI and XMLTV source to MediaPortal TVE3 1.39.0. Display product version 1.39.0-1.0.8; Kodi add-on version remains 1.0.8.
