@@ -199,3 +199,29 @@ except Exception:
     raise
 finally:
     subprocess.run([host,'--stop'],timeout=40,check=True)
+
+# Exercise the actual download on a runner that already has a system runtime.
+# The test-only switch is honoured only on GitHub-hosted CI.
+private_env=dict(os.environ,MPSTANDALONE_TEST_PRIVATE_RUNTIME='1')
+cache=runtime/'dotnet'
+assert not cache.exists(), 'Expected no private runtime before forced provisioning'
+try:
+    subprocess.run([bundle,'--stage'],env=private_env,timeout=420,check=True)
+    copies=list(cache.glob('10.0.*'))
+    assert len(copies)==1, copies
+    private=copies[0]
+    hashes=(private/'.verified-sha512').read_text().splitlines()
+    assert len(hashes)==2 and all(len(x)==128 for x in hashes)
+    assert (private/'dotnet.exe').is_file()
+    assert (private/'shared'/'Microsoft.NETCore.App'/private.name/'coreclr.dll').is_file()
+    assert (private/'shared'/'Microsoft.WindowsDesktop.App'/private.name/'System.Windows.Forms.dll').is_file()
+    assert subprocess.run([bundle,'--start'],env=private_env,timeout=425).returncode==65536+9596
+    # Switching to system runtime while the private engine is still active
+    # must not delete its loaded runtime.
+    subprocess.run([bundle,'--stage'],timeout=45,check=True)
+    assert private.exists(), 'Private runtime removed while engine was active'
+finally:
+    subprocess.run([host,'--stop'],timeout=40,check=True)
+subprocess.run([bundle,'--stage'],timeout=45,check=True)
+assert not private.exists(), 'Unused private runtime should be removed when system runtime is available'
+print('Verified private Core + Desktop provisioning, real engine startup, active runtime preservation and system-runtime cleanup')

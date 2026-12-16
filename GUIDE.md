@@ -6,7 +6,7 @@ Install the Windows x64 add-on matching your Kodi major version, either from the
 
 ## Runtime and upgrade
 
-Version 1.0.8 prefers an installed x64 .NET 10 Desktop Runtime and automatically downloads a verified private copy if needed. The first start needs internet access if no compatible runtime exists. Private copies are stored under `Runtime\dotnet` in the profile and checked for updates weekly. No administrator access is required. Launch via Kodi or `Configure.cmd`. Back up the profile with Kodi and the engine stopped before upgrading from 1.0.7; the engine also creates update snapshots. Actual migration of existing production profiles has not yet been comprehensively tested.
+Version 1.0.8 prefers an installed x64 .NET 10 Desktop Runtime and automatically downloads verified matching Core and Desktop archives if needed. The first start needs internet access if no compatible runtime exists. Private copies are stored under `Runtime\dotnet` in the profile and checked for updates weekly. No administrator access is required. Launch via Kodi or `Configure.cmd`. Back up the profile with Kodi and the engine stopped before upgrading from 1.0.7; the engine also creates update snapshots. Actual migration of existing production profiles has not yet been comprehensively tested.
 
 Optional live TV preview in Configuration requires compatible x64 DirectShow decoders. Install [LAV Filters x64](https://github.com/Nevcairiel/LAVFilters/releases) if video is missing. Kodi playback does not require these codecs.
 
@@ -92,3 +92,5 @@ The engine skips KNC detection when the helper is absent. If it cannot load the 
 ## .NET 10 preview prerequisite
 
 The framework-dependent preview requires the current Microsoft .NET 10 Desktop Runtime for Windows x64. The native filters, named pipe, database and settings retain their current formats. Do not install this preview on a working profile without a backup. Legacy resource conversion, vendor-specific tuner shutdown and hardware testing must be verified before public release.
+
+When a compatible system-wide .NET 10 x64 Desktop Runtime is available, the launcher prefers it and removes its unused, verified private runtime copies after the TV engine and configuration tool have stopped. It never removes system-wide runtimes or profile data.

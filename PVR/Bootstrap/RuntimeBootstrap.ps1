@@ -69,6 +69,31 @@ function Get-CachedRuntime {
     }
     return $null
 }
+# Only remove directories installed by this bootstrap, never arbitrary user
+# files. Defer while any standalone process may still have runtime DLLs open.
+function Remove-UnusedPrivateRuntimes([string]$keep) {
+    if (!(Test-Path -LiteralPath $cache -PathType Container)) { return }
+    foreach ($path in @($root,(Split-Path $cache),$cache)) { Assert-PlainDirectory $path }
+    if (Get-Process -Name 'MPStandalone','MPStandalone.Setup','MPStandalone.Bundle.Managed','KodiTV','SetupTv' -ErrorAction SilentlyContinue) {
+        Write-Log 'Private runtime cleanup deferred: standalone process is active'
+        return
+    }
+    foreach ($d in (Get-ChildItem -LiteralPath $cache -Directory)) {
+        if ($d.FullName -eq $keep -or $d.Name -notmatch '^10\.0\.\d+$') { continue }
+        try {
+            Assert-PlainDirectory $d.FullName
+            $marker = Join-Path $d.FullName '.verified-sha512'
+            if (!(Test-Path -LiteralPath $marker -PathType Leaf)) { continue }
+            if ((Get-Item -LiteralPath $marker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ((Get-Content -LiteralPath $marker -Raw).Trim() -notmatch '^[0-9a-fA-F]{128}(?:\r?\n[0-9a-fA-F]{128})?$') { continue }
+            if (Get-ChildItem -LiteralPath $d.FullName -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1) { continue }
+            $retired = Join-Path $cache ('.retired-' + [guid]::NewGuid().ToString('N'))
+            [IO.Directory]::Move($d.FullName,$retired)
+            Remove-Item -LiteralPath $retired -Recurse -Force
+            Write-Log "Removed unused private runtime $($d.Name)"
+        } catch { Write-Log ("Private runtime cleanup deferred: " + $_.Exception.Message) }
+    }
+}
 function Install-LatestRuntime {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $metadata = Invoke-RestMethod -Uri 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json' -TimeoutSec 15 -MaximumRedirection 0
@@ -80,6 +105,10 @@ function Install-LatestRuntime {
     if ($file.Count -ne 1 -or $file[0].hash -notmatch '^[0-9a-fA-F]{128}$') { throw 'Missing x64 runtime archive or SHA-512' }
     $expected = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x64.zip"
     if ($file[0].url -cne $expected) { throw 'Unexpected Microsoft download URL' }
+    $core = @($release[0].runtime.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -like '*.zip' })
+    if ($core.Count -ne 1 -or $core[0].hash -notmatch '^[0-9a-fA-F]{128}$' -or $release[0].runtime.version -ne $version) { throw 'Missing matching x64 .NET Core runtime archive or SHA-512' }
+    $coreUrl = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$version/dotnet-runtime-$version-win-x64.zip"
+    if ($core[0].url -cne $coreUrl) { throw 'Unexpected Microsoft Core Runtime download URL' }
     $target = Join-Path $cache $version
     if (Test-Path -LiteralPath $target) {
         Assert-PlainDirectory $target
@@ -88,31 +117,52 @@ function Install-LatestRuntime {
     }
     $stage = Join-Path $cache ('.stage-' + [guid]::NewGuid().ToString('N'))
     $archive = $stage + '.zip'
+    $coreArchive = $stage + '.core.zip'
+    $desktopStage = $stage + '.desktop'
     try {
-        Write-Log "Downloading official Windows Desktop runtime $version"
+        Write-Log "Downloading official .NET Core and Windows Desktop runtimes $version"
+        Invoke-WebRequest -UseBasicParsing -Uri $coreUrl -OutFile $coreArchive -TimeoutSec 120 -MaximumRedirection 0
+        $coreDigest = (Get-FileHash -LiteralPath $coreArchive -Algorithm SHA512).Hash
+        if ($coreDigest -ne $core[0].hash) { throw 'Microsoft Core runtime archive SHA-512 mismatch' }
         Invoke-WebRequest -UseBasicParsing -Uri $expected -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
         $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA512).Hash
-        if ($digest -ne $file[0].hash) { throw 'Microsoft runtime archive SHA-512 mismatch' }
+        if ($digest -ne $file[0].hash) { throw 'Microsoft Desktop runtime archive SHA-512 mismatch' }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::ExtractToDirectory($archive,$stage)
-        if (!(Test-Runtime $stage)) { throw 'Extracted runtime is not a complete x64 Desktop Runtime' }
-        [IO.File]::WriteAllText((Join-Path $stage '.verified-sha512'),$digest)
+        [IO.Compression.ZipFile]::ExtractToDirectory($coreArchive,$stage)
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive,$desktopStage)
+        # Desktop ZIP contains the WindowsDesktop shared framework, not dotnet.exe,
+        # hostfxr or Microsoft.NETCore.App. Preserve the Core host and merge Desktop.
+        $desktopFramework = Join-Path $desktopStage 'shared\Microsoft.WindowsDesktop.App'
+        [IO.Directory]::Move($desktopFramework,(Join-Path $stage 'shared\Microsoft.WindowsDesktop.App'))
+        foreach ($item in (Get-ChildItem -LiteralPath $desktopStage -File)) {
+            Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $stage ('WindowsDesktop-' + $item.Name))
+        }
+        if (!(Test-Runtime $stage)) { throw 'Combined Core and Desktop runtime is not complete x64 .NET 10' }
+        [IO.File]::WriteAllLines((Join-Path $stage '.verified-sha512'),[string[]]@($coreDigest,$digest))
         [IO.Directory]::Move($stage,$target)
         return $target
     } finally {
-        if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
-        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        foreach ($path in @($archive,$coreArchive)) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        }
+        foreach ($path in @($stage,$desktopStage)) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
     }
 }
 try {
     if (![Environment]::Is64BitProcess) { throw 'Bootstrap must run in 64-bit Windows PowerShell' }
-    $runtime = Get-SystemRuntime
-    if (!$runtime) {
-        $gate = New-Object Threading.Mutex($false,'Local\MPStandalone.DotNet10')
-        $held = $false
-        try {
-            try { $held = $gate.WaitOne(240000) } catch [Threading.AbandonedMutexException] { $held = $true }
-            if (!$held) { throw 'Another runtime installation did not finish' }
+    $forcePrivate = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:MPSTANDALONE_TEST_PRIVATE_RUNTIME -eq '1'
+    $gate = New-Object Threading.Mutex($false,'Local\MPStandalone.DotNet10')
+    $held = $false
+    try {
+        try { $held = $gate.WaitOne(420000) } catch [Threading.AbandonedMutexException] { $held = $true }
+        if (!$held) { throw 'Another runtime installation did not finish' }
+        $runtime = $null
+        if (!$forcePrivate) { $runtime = Get-SystemRuntime }
+        if ($runtime) {
+            Remove-UnusedPrivateRuntimes ''
+        } else {
             [IO.Directory]::CreateDirectory($cache) | Out-Null
             foreach ($path in @($root,(Split-Path $cache),$cache)) { Assert-PlainDirectory $path }
             $runtime = Get-CachedRuntime
@@ -128,20 +178,21 @@ try {
                     Write-Log ("Private runtime update deferred: " + $_.Exception.Message)
                 }
             }
-        } finally { if ($held) { $gate.ReleaseMutex() }; $gate.Dispose() }
-    }
-    if (!(Test-Runtime $runtime)) { throw 'No compatible .NET 10 x64 Desktop Runtime' }
-    Write-Log "Using runtime $runtime"
-    $env:DOTNET_ROOT_X64 = $runtime
-    $env:DOTNET_ROOT = $runtime
-    $start = New-Object Diagnostics.ProcessStartInfo
-    $start.FileName = Join-Path $PSScriptRoot 'MPStandalone.Bundle.Managed.exe'
-    $start.Arguments = '--' + $Action
-    $start.WorkingDirectory = $PSScriptRoot
-    $start.UseShellExecute = $false
-    $start.CreateNoWindow = $true
-    $child = [Diagnostics.Process]::Start($start)
-    try { $child.WaitForExit(); $code = $child.ExitCode } finally { $child.Dispose() }
+            Remove-UnusedPrivateRuntimes $runtime
+        }
+        if (!(Test-Runtime $runtime)) { throw 'No compatible .NET 10 x64 Desktop Runtime' }
+        Write-Log "Using runtime $runtime"
+        $env:DOTNET_ROOT_X64 = $runtime
+        $env:DOTNET_ROOT = $runtime
+        $start = New-Object Diagnostics.ProcessStartInfo
+        $start.FileName = Join-Path $PSScriptRoot 'MPStandalone.Bundle.Managed.exe'
+        $start.Arguments = '--' + $Action
+        $start.WorkingDirectory = $PSScriptRoot
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $child = [Diagnostics.Process]::Start($start)
+        try { $child.WaitForExit(); $code = $child.ExitCode } finally { $child.Dispose() }
+    } finally { if ($held) { $gate.ReleaseMutex() }; $gate.Dispose() }
     exit $code
 } catch {
     Write-Log $_.ToString()
