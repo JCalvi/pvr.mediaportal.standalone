@@ -161,6 +161,29 @@ def prepare_setup(repo, mp2, out):
             old='labelVersion2.Text = versionInfo.FileVersion +'
             if text.count(old)!=1: raise ValueError('Unexpected Setup version label')
             text=text.replace(old,'labelVersion2.Text = "1.39.0-1.0.8" +')
+            text=text.replace('InitializeComponent();', '''InitializeComponent();
+      labelInfo1.Text = "MediaPortal TV Server Standalone provides digital TV and radio, timeshifting, recordings and EPG for Kodi.";
+      labelInfo2.Text = "Based on the MediaPortal TV Engine, modernised for .NET 10 and native 64-bit operation.";
+      labelHomepage.Text = "Standalone project:";
+      linkLabelHomepage.Text = "https://github.com/JCalvi/pvr.mediaportal.standalone";
+      labelForums.Text = "Issues and support:";
+      linkLabelForums.Text = "https://github.com/JCalvi/pvr.mediaportal.standalone/issues";
+      labelOnlineDocumentation.Text = "Documentation:";
+      linkLabelOnlineDocumentation.Text = "https://github.com/JCalvi/pvr.mediaportal.standalone#readme";
+      labelGithub.Text = "Original MediaPortal project:";
+      labelIrcChannel.Visible = false;
+      labelIrcChannelData.Visible = false;
+      paypalPictureBox.Visible = false;
+      foreach (LinkLabel link in new[] { linkLabelHomepage, linkLabelForums, linkLabelOnlineDocumentation, linkLabelGithub })
+      {
+        link.AutoSize = false;
+        link.Width = groupBoxContact.ClientSize.Width - link.Left - 8;
+        link.Height = 27;
+      }''')
+            text=text.replace('labelVersion3.Visible = versionInfo.FileVersion.Length - versionInfo.FileVersion.LastIndexOf(\'.\') > 2;', 'labelVersion3.Visible = false;')
+            text=text.replace('" | x64 |"', '" | x64 | .NET 10"')
+            text=text.replace('System.Diagnostics.Process.Start(sInfo);','sInfo.UseShellExecute = true; System.Diagnostics.Process.Start(sInfo);')
+
         if rel=='SettingsForm.cs':
             a=text.index('        bool isLocal = (server.HostName')
             b=text.index('        cardPage =',a)
