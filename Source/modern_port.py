@@ -135,6 +135,61 @@ def port_source(path,text,assembly):
         old='csInfo->pMenuTitleString != null'
         if text.count(old)!=1: raise ValueError('Unexpected TechnoTrend title pointer')
         text=text.replace(old,'csInfo->pMenuTitleString != IntPtr.Zero')
+        # The vendor DLL is optional. Never close an unopened or already closed device.
+        old='private IntPtr m_hBdaApi;'
+        if text.count(old)!=1: raise ValueError('Unexpected TT handle')
+        text=text.replace(old,'private IntPtr m_hBdaApi = new IntPtr(-1);\n    private bool disposed;')
+        old='      // detect card type\n      DetectCardType();'
+        if text.count(old)!=1: raise ValueError('Unexpected TT probe')
+        text=text.replace(old,'      m_deviceType = TTApiDeviceCat.UNKNOWN;\n'+old)
+        old='      // OpenCI\n      OpenCI();'
+        if text.count(old)!=1: raise ValueError('Unexpected TT open')
+        text=text.replace(old,'''      try { OpenCI(); }
+      catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is EntryPointNotFoundException)
+      {
+        Log.Log.Debug("TechnoTrend: optional x64 driver API unavailable: {0}", ex.Message);
+        CloseCI();
+        m_deviceType = TTApiDeviceCat.UNKNOWN;
+      }''')
+        old='      m_hBdaApi = bdaapiOpenHWIdx(m_deviceType, m_deviceID);'
+        if text.count(old)!=1: raise ValueError('Unexpected TT open handle')
+        text=text.replace(old,'      if (disposed || m_deviceType == TTApiDeviceCat.UNKNOWN || m_hBdaApi != new IntPtr(-1)) return;\n'+old)
+        a=text.index('    public void CloseCI()')
+        b=text.index('    /// <summary>',a)
+        text=text[:a]+'''    public void CloseCI()
+    {
+      if (m_hBdaApi == new IntPtr(-1)) return;
+      try
+      {
+        try
+        {
+          if (m_ciSlotAvailable) bdaapiCloseCI(m_hBdaApi);
+        }
+        finally { bdaapiClose(m_hBdaApi); }
+      }
+      catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is EntryPointNotFoundException)
+      {
+        Log.Log.Debug("TechnoTrend: optional driver cleanup unavailable: {0}", ex.Message);
+      }
+      finally
+      {
+        m_hBdaApi = new IntPtr(-1);
+        m_ciSlotAvailable = false;
+        m_slotStatus = TTCiSlotStatus.SlotUnknownState;
+      }
+    }
+
+'''+text[b:]
+        old='      CloseCI();\n      Marshal.FreeCoTaskMem(ptrPmt);\n      Marshal.FreeCoTaskMem(_ptrDataInstance);'
+        if text.count(old)!=1: raise ValueError('Unexpected TT dispose')
+        text=text.replace(old,'''      if (disposed) return;
+      disposed = true;
+      try { CloseCI(); }
+      finally
+      {
+        Marshal.FreeCoTaskMem(ptrPmt);
+        Marshal.FreeCoTaskMem(_ptrDataInstance);
+      }''')
     if assembly=='TVLibrary' and name=='FileAccess.cs':
         # Preserve Windows ACL semantics using the modern FileInfo APIs.
         text,count_get=re.subn(r'(?<![\w.])(?:global::)?(?:System\.IO\.)?File\.GetAccessControl\(([^,()]+)\)',r'global::System.IO.FileSystemAclExtensions.GetAccessControl(new global::System.IO.FileInfo(\1))',text)

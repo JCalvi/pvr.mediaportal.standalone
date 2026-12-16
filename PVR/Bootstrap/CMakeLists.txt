@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.18)
+project(MPStandaloneBootstrap LANGUAGES CXX RC)
+add_executable(MPStandalone.Bundle WIN32 Bootstrap.cpp Version.rc)
+target_compile_features(MPStandalone.Bundle PRIVATE cxx_std_17)
+set_property(TARGET MPStandalone.Bundle PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+target_link_libraries(MPStandalone.Bundle PRIVATE shell32 user32)

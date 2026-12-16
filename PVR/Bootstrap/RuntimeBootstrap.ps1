@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Windows PowerShell 5.1 is supplied by Windows; no .NET 10 dependency here.
+param([Parameter(Mandatory=$true)][ValidateSet('start','setup','stage')][string]$Action)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MPStandalone'
+$cache = Join-Path $root 'Runtime\dotnet'
+$log = Join-Path $root 'Log\RuntimeBootstrap.log'
+function Write-Log([string]$message) {
+    try {
+        [IO.Directory]::CreateDirectory((Split-Path $log)) | Out-Null
+        if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 1MB) {
+            Move-Item -LiteralPath $log -Destination ($log + '.old') -Force
+        }
+        Add-Content -LiteralPath $log -Value ("{0:u} {1}" -f [DateTime]::UtcNow,$message)
+    } catch {}
+}
+function Assert-PlainDirectory([string]$path) {
+    if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Runtime directory is a junction or symbolic link: $path"
+    }
+}
+function Test-X64([string]$path) {
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $reader = New-Object IO.BinaryReader($stream)
+        if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5a4d) { return $false }
+        $stream.Position = 60
+        $offset = $reader.ReadInt32()
+        if ($offset -lt 64 -or $offset -gt $stream.Length-6) { return $false }
+        $stream.Position = $offset
+        return ($reader.ReadUInt32() -eq 0x4550 -and $reader.ReadUInt16() -eq 0x8664)
+    } finally { $stream.Dispose() }
+}
+function Test-Runtime([string]$path) {
+    if (!$path -or !(Test-Path -LiteralPath $path -PathType Container)) { return $false }
+    if (!(Test-X64 (Join-Path $path 'dotnet.exe'))) { return $false }
+    $desktop = Join-Path $path 'shared\Microsoft.WindowsDesktop.App'
+    if (!(Test-Path -LiteralPath $desktop -PathType Container)) { return $false }
+    foreach ($d in (Get-ChildItem -LiteralPath $desktop -Directory)) {
+        if ($d.Name -notmatch '^10\.0\.\d+$') { continue }
+        $core = Join-Path $path ('shared\Microsoft.NETCore.App\' + $d.Name)
+        if ((Test-Path -LiteralPath (Join-Path $d.FullName 'System.Windows.Forms.dll') -PathType Leaf) -and
+            (Test-Path -LiteralPath (Join-Path $d.FullName 'Microsoft.WindowsDesktop.App.deps.json') -PathType Leaf) -and
+            (Test-X64 (Join-Path $core 'coreclr.dll')) -and
+            (Test-Path -LiteralPath (Join-Path $core 'Microsoft.NETCore.App.deps.json') -PathType Leaf) -and
+            (Test-X64 (Join-Path $path ('host\fxr\' + $d.Name + '\hostfxr.dll')))) { return $true }
+    }
+    return $false
+}
+function Get-SystemRuntime {
+    $paths = @()
+    $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Registry64)
+    try {
+        $sub = $key.OpenSubKey('SOFTWARE\dotnet\Setup\InstalledVersions\x64')
+        if ($sub) { try { $paths += $sub.GetValue('InstallLocation') } finally { $sub.Dispose() } }
+    } finally { $key.Dispose() }
+    $paths += (Join-Path $env:ProgramFiles 'dotnet')
+    foreach ($path in $paths) {
+        if ($path -and (Test-Runtime $path)) { return $path }
+    }
+    return $null
+}
+function Get-CachedRuntime {
+    foreach ($d in (Get-ChildItem -LiteralPath $cache -Directory | Where-Object {$_.Name -match '^10\.0\.\d+$'} | Sort-Object {[version]$_.Name} -Descending)) {
+        Assert-PlainDirectory $d.FullName
+        if ((Test-Path -LiteralPath (Join-Path $d.FullName '.verified-sha512') -PathType Leaf) -and (Test-Runtime $d.FullName)) { return $d.FullName }
+    }
+    return $null
+}
+function Install-LatestRuntime {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $metadata = Invoke-RestMethod -Uri 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json' -TimeoutSec 15 -MaximumRedirection 0
+    $version = [string]$metadata.'latest-runtime'
+    if ($version -notmatch '^10\.0\.\d+$') { throw 'Invalid Microsoft runtime version' }
+    $release = @($metadata.releases | Where-Object { $_.windowsdesktop.version -eq $version })
+    if ($release.Count -ne 1) { throw 'Missing Windows Desktop runtime release metadata' }
+    $file = @($release[0].windowsdesktop.files | Where-Object { $_.rid -eq 'win-x64' -and $_.url -like '*.zip' })
+    if ($file.Count -ne 1 -or $file[0].hash -notmatch '^[0-9a-fA-F]{128}$') { throw 'Missing x64 runtime archive or SHA-512' }
+    $expected = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x64.zip"
+    if ($file[0].url -cne $expected) { throw 'Unexpected Microsoft download URL' }
+    $target = Join-Path $cache $version
+    if (Test-Path -LiteralPath $target) {
+        Assert-PlainDirectory $target
+        if ((Test-Path -LiteralPath (Join-Path $target '.verified-sha512') -PathType Leaf) -and (Test-Runtime $target)) { return $target }
+        throw "Existing private runtime $target is damaged; rename it after closing Kodi and retry."
+    }
+    $stage = Join-Path $cache ('.stage-' + [guid]::NewGuid().ToString('N'))
+    $archive = $stage + '.zip'
+    try {
+        Write-Log "Downloading official Windows Desktop runtime $version"
+        Invoke-WebRequest -UseBasicParsing -Uri $expected -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
+        $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA512).Hash
+        if ($digest -ne $file[0].hash) { throw 'Microsoft runtime archive SHA-512 mismatch' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive,$stage)
+        if (!(Test-Runtime $stage)) { throw 'Extracted runtime is not a complete x64 Desktop Runtime' }
+        [IO.File]::WriteAllText((Join-Path $stage '.verified-sha512'),$digest)
+        [IO.Directory]::Move($stage,$target)
+        return $target
+    } finally {
+        if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    }
+}
+try {
+    if (![Environment]::Is64BitProcess) { throw 'Bootstrap must run in 64-bit Windows PowerShell' }
+    $runtime = Get-SystemRuntime
+    if (!$runtime) {
+        $gate = New-Object Threading.Mutex($false,'Local\MPStandalone.DotNet10')
+        $held = $false
+        try {
+            try { $held = $gate.WaitOne(240000) } catch [Threading.AbandonedMutexException] { $held = $true }
+            if (!$held) { throw 'Another runtime installation did not finish' }
+            [IO.Directory]::CreateDirectory($cache) | Out-Null
+            foreach ($path in @($root,(Split-Path $cache),$cache)) { Assert-PlainDirectory $path }
+            $runtime = Get-CachedRuntime
+            $stamp = Join-Path $cache '.last-check'
+            $due = !(Test-Path -LiteralPath $stamp) -or (Get-Item -LiteralPath $stamp).LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-7)
+            if (!$runtime -or $due) {
+                try {
+                    $new = Install-LatestRuntime
+                    if (!$runtime -or [version](Split-Path $new -Leaf) -ge [version](Split-Path $runtime -Leaf)) { $runtime = $new }
+                    [IO.File]::WriteAllText($stamp,[DateTime]::UtcNow.ToString('o'))
+                } catch {
+                    if (!$runtime) { throw }
+                    Write-Log ("Private runtime update deferred: " + $_.Exception.Message)
+                }
+            }
+        } finally { if ($held) { $gate.ReleaseMutex() }; $gate.Dispose() }
+    }
+    if (!(Test-Runtime $runtime)) { throw 'No compatible .NET 10 x64 Desktop Runtime' }
+    Write-Log "Using runtime $runtime"
+    $env:DOTNET_ROOT_X64 = $runtime
+    $env:DOTNET_ROOT = $runtime
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = Join-Path $PSScriptRoot 'MPStandalone.Bundle.Managed.exe'
+    $start.Arguments = '--' + $Action
+    $start.WorkingDirectory = $PSScriptRoot
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $child = [Diagnostics.Process]::Start($start)
+    try { $child.WaitForExit(); $code = $child.ExitCode } finally { $child.Dispose() }
+    exit $code
+} catch {
+    Write-Log $_.ToString()
+    exit 1
+}

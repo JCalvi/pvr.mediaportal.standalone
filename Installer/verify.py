@@ -113,7 +113,7 @@ from build_managed import OUTPUTS as MANAGED
 required = {Path(p).name for p in OUTPUTS} | set(MANAGED) | {
     'e_sqlite3.dll','MPStandalone.dll','MPStandalone.Setup.dll','TvService.dll',
     'MPStandalone.exe','MPStandalone.Setup.exe','MPStandalone.Bundle.dll','MPStandalone.Runtime.dll',
-    'MPStandalone.Bundle.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
+    'MPStandalone.Bundle.exe','MPStandalone.Bundle.Managed.exe','KodiTV.Integration.Local.dll','TvBusinessLayer.dll',
     'TVLibrary.dll','TVServerKodi.dll','XmlTvImport.dll'}
 for path in engine.rglob('*'):
     if path.suffix.lower() not in ('.dll','.exe','.ax'): continue
@@ -127,6 +127,12 @@ for path in engine.rglob('*'):
                     '32-bit-only managed dependency: '+str(path))
     finally: image.close()
 print('Verified all native and rebuilt managed images are x64')
+bootstrap=dnfile.dnPE(str(engine/'MPStandalone.Bundle.exe'))
+try:
+    require(bootstrap.net is None,'Bootstrap must start without a managed runtime')
+finally: bootstrap.close()
+require((engine/'RuntimeBootstrap.ps1').is_file(),'Missing private runtime provisioning script')
+print('Verified native bootstrap and provisioning script')
 for path in engine.rglob('*.dll'):
     if path.name in required and path.name!='e_sqlite3.dll' and path.name!='StreamingServer.dll':
         image=dnfile.dnPE(str(path))

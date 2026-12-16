@@ -24,7 +24,7 @@ int Launch(bool setup)
       throw std::system_error(GetLastError(), std::system_category());
     CloseHandle(pi.hThread);
     DWORD status=0;
-    if (!setup && (WaitForSingleObject(pi.hProcess,150000)!=WAIT_OBJECT_0 ||
+    if (!setup && (WaitForSingleObject(pi.hProcess,420000)!=WAIT_OBJECT_0 ||
                    !GetExitCodeProcess(pi.hProcess,&status))) status=4;
     CloseHandle(pi.hProcess);
     return static_cast<int>(status);
@@ -47,7 +47,7 @@ int StartLocalEngine()
   }
   if (code>65536 && code<=131071) return code-65536;
   kodi::Log(ADDON_LOG_ERROR,"MPStandalone start failed (%d). Check %%LOCALAPPDATA%%\\MPStandalone\\Log.",code);
-  kodi::QueueNotification(QUEUE_ERROR,"Standalone TV","TV engine unavailable. Close other TV servers and check MPStandalone.log.");
+  kodi::QueueNotification(QUEUE_ERROR,"Standalone TV","TV engine unavailable. Check RuntimeBootstrap.log and MPStandalone.log.");
   return 0;
 }
 

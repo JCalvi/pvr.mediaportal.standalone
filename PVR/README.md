@@ -7,3 +7,7 @@ Stop any other TV server using the same tuner. Disable the original MediaPortal 
 Choose the ZIP matching your Kodi major version. Start Kodi normally. Keep Kodi running and Windows awake for future recordings.
 
 The bundled TV engine supports digital broadcast tuners. Kodi IPTV Simple works independently; analogue and built-in IPTV tuner support are not included.
+
+.NET 10 preview: an installed x64 .NET 10 Desktop Runtime is preferred; otherwise the native bootstrap downloads and verifies a private Microsoft runtime on first launch. No admin access is required. Launch via Kodi or Configure.cmd. If setup fails, check `%LOCALAPPDATA%\MPStandalone\Log\RuntimeBootstrap.log`.
+
+Optional TV preview requires installed x64 DirectShow decoders (LAV Filters x64 recommended). Kodi playback is independent of DirectShow codecs.

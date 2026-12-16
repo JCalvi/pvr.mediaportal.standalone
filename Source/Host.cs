@@ -429,6 +429,7 @@ namespace KodiTV
                 {
                     EnsureIdle();
                     Directory.CreateDirectory(Paths.Root);
+                    Report("MediaPortal TV Server Standalone " + FileVersionInfo.GetVersionInfo(typeof(Paths).Assembly.Location).ProductVersion + " | x64 | " + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
                     using (var package=OpenPackage())
                     {
                         LoadSettings(package);

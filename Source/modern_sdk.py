@@ -105,7 +105,116 @@ def compile_cs(output,sources,references,framework,extra=()):
                     print('Decoding legacy Windows-1252 source:',source,flush=True)
                     text=raw.decode('cp1252')
             text=text.replace('\r\n','\n').replace('\r','\n')
-            dest.write_text(port_source(source,text,name),encoding='utf-8-sig')
+            text=port_source(source,text,name)
+            if name in ('MPStandalone','MPStandalone.Setup','MPStandalone.Bundle'):
+                import re
+                text=re.sub(r'(?m)^[ \t]*\[assembly:\s*(?:System\.Reflection\.)?Assembly(?:FileVersion|InformationalVersion|Product)(?:Attribute)?\s*\([^\n]*\)\][ \t]*
+            ET.SubElement(items,'Compile',Include=str(dest))
+        # Legacy assembly metadata is intentionally retained, so the SDK's
+        # generated assembly info is disabled. Restore the platform contract
+        # normally emitted by the SDK, without suppressing platform analysis.
+        platform=srcdir/'StandalonePlatform.cs'
+        platform.write_text('[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]\n',encoding='utf-8')
+        ET.SubElement(items,'Compile',Include=str(platform))
+        if name in ('MPStandalone','MPStandalone.Setup','MPStandalone.Bundle'):
+            version=srcdir/'StandaloneVersion.cs'
+            version.write_text('[assembly: System.Reflection.AssemblyProduct("MediaPortal TV Server Standalone")]\n[assembly: System.Reflection.AssemblyFileVersion("1.39.0.0")]\n[assembly: System.Reflection.AssemblyInformationalVersion("1.39.0-1.0.8")]\n',encoding='utf-8')
+            ET.SubElement(items,'Compile',Include=str(version))
+        for opt in extra:
+            if opt.startswith('-define:'):
+                p.find('DefineConstants').text+=';'+opt.split(':',1)[1]
+            elif opt.startswith('-main:'):
+                ET.SubElement(p,'StartupObject').text=opt.split(':',1)[1]
+            elif opt.startswith('-keyfile:'):
+                ET.SubElement(p,'SignAssembly').text='true'
+                ET.SubElement(p,'AssemblyOriginatorKeyFile').text=str(Path(opt.split(':',1)[1]).resolve())
+            elif opt.startswith('-win32icon:'):
+                ET.SubElement(p,'ApplicationIcon').text=str(Path(opt.split(':',1)[1]).resolve())
+            elif opt.startswith(('-resource:','-resx:')):
+                filename,logical=opt.split(':',1)[1].rsplit(',',1)
+                item=ET.SubElement(items,'EmbeddedResource',Include=str(Path(filename).resolve()))
+                ET.SubElement(item,'LogicalName').text=logical
+                ET.SubElement(item,'WithCulture').text='false'
+            elif opt not in ('-unsafe','-target:winexe','-noconfig'):
+                raise ValueError('Unsupported modern compiler option '+opt)
+        refs={r.replace('TvService.exe','TvService.dll') for r in references.split()}
+        if not launcher and name!='MPStandalone.Runtime':
+            refs.add('MPStandalone.Runtime.dll')
+        # Include all already rebuilt application libraries in the executable
+        # dependency manifest; runtime plugin loading still uses the fixed paths.
+        if is_exe and not launcher and not test:
+            refs.update(ASSEMBLIES)
+        for ref in sorted(refs):
+            file=(ENGINE/ref).resolve()
+            if not file.is_file(): raise ValueError('Missing assembly '+str(file))
+            item=ET.SubElement(items,'Reference',Include=file.stem)
+            ET.SubElement(item,'HintPath').text=str(file)
+            ET.SubElement(item,'Private').text='true'
+        if not launcher:
+            # Keep only the compatibility packages actually needed by this
+            # compilation; referenced libraries carry their own assembly refs.
+            selected={'System.Configuration.ConfigurationManager'}
+            if 'System.Management' in framework.split():
+                selected.add('System.Management')
+            if any(opt.startswith('-resx:') for opt in extra):
+                selected.add('System.Resources.Extensions')
+            for package in sorted(selected):
+                if package not in PACKAGES: raise ValueError('Unknown package '+package)
+                ET.SubElement(items,'PackageReference',Include=package,Version='['+PACKAGE_VERSION+']')
+        csproj=work/(name+'.csproj')
+        ET.ElementTree(project).write(csproj,encoding='utf-8',xml_declaration=True)
+        # The candidate records the complete restored dependency graph. No
+        # release until these locks and package notices have been reviewed.
+        print('Modern SDK building',output,flush=True)
+        try:
+            run('dotnet','build',csproj,'-c','Release','-o',out,
+                '-p:RestoreConfigFile='+str(ROOT/'Source/ModernNuGet.Config'),'--nologo',
+                '-v:minimal',cwd=ROOT)
+        finally:
+            lock=work/'packages.lock.json'
+            if lock.exists(): shutil.copyfile(lock,AUDIT/(name+'.packages.lock.json'))
+        main=out/(name+'.dll')
+        if not main.is_file(): raise ValueError('Missing modern output '+str(main))
+        destination=ENGINE/path.parent/main.name
+        put(main,destination)
+        if not launcher and not test:
+            ASSEMBLIES.add(path.as_posix().replace('.exe','.dll')) if not is_exe else None
+            FILES.add(destination.relative_to(ENGINE).as_posix())
+        for file in out.rglob('*'):
+            if not file.is_file() or file==main: continue
+            rel=file.relative_to(out)
+            if file.suffix.lower() in ('.pdb','.xml','.lib','.exp') or file.name.endswith('.config'):continue
+            if file.name==name+'.exe' or file.name in (name+'.deps.json',name+'.runtimeconfig.json'):
+                if is_exe:
+                    dest=ENGINE/path.parent/file.name
+                    put(file,dest)
+                    if not launcher and not test: FILES.add(dest.relative_to(ENGINE).as_posix())
+                continue
+            # Other rebuilt libraries already have their intended locations.
+            match=next((a for a in ASSEMBLIES if Path(a).name==file.name),None)
+            if match:
+                if file.read_bytes()!=(ENGINE/match).read_bytes():
+                    raise ValueError('Different referenced assembly '+file.name)
+                continue
+            if launcher:
+                raise ValueError('Unexpected external launcher dependency '+str(rel))
+            dest=ENGINE/rel
+            put(file,dest)
+            if not test: FILES.add(dest.relative_to(ENGINE).as_posix())
+        if launcher:
+            LAUNCHER.update(name+x for x in ('.exe','.Managed.exe','.dll','.deps.json','.runtimeconfig.json'))
+            LAUNCHER.add('RuntimeBootstrap.ps1')
+        if is_exe and not (ENGINE/path).is_file():
+            raise ValueError('Missing Windows apphost '+output)
+        if not is_exe and not test:
+            ASSEMBLIES.add(path.as_posix())
+
+def finish():
+    if not LAUNCHER: raise ValueError('Missing modern launcher')
+    (ROOT/'modern-files.json').write_text(json.dumps(dict(engine=sorted(FILES),launcher=sorted(LAUNCHER)),indent=2)+'\n',encoding='utf-8')
+    print('Modern payload',len(FILES),'SDK-built or restored files; launcher',sorted(LAUNCHER),flush=True)
+, '', text)
+            dest.write_text(text,encoding='utf-8-sig')
             ET.SubElement(items,'Compile',Include=str(dest))
         # Legacy assembly metadata is intentionally retained, so the SDK's
         # generated assembly info is disabled. Restore the platform contract

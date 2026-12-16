@@ -59,6 +59,7 @@ namespace SetupTv
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             string engine = AppDomain.CurrentDomain.BaseDirectory;
             Directory.SetCurrentDirectory(engine);
+            FileLog.Write("Setup", "MediaPortal TV Server Standalone " + FileVersionInfo.GetVersionInfo(typeof(SetupEntry).Assembly.Location).ProductVersion + " | x64 | " + System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription, null);
             using (var guard = new Mutex(false, @"Local\KodiTV.v1.Configuration"))
             {
                 try { if (!guard.WaitOne(0)) { MessageBox.Show("Standalone TV Configuration is already open."); return; } }

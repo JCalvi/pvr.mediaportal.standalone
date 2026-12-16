@@ -83,6 +83,13 @@ compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaport
 compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.IO.Compression')
 
 compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
+# Native outer launcher; the SDK apphost retains the embedded Bundle.dll name.
+(engine/'MPStandalone.Bundle.exe').rename(engine/'MPStandalone.Bundle.Managed.exe')
+with tempfile.TemporaryDirectory(prefix='mp-bootstrap-') as tmp:
+    subprocess.run(['cmake','-S',str(root/'PVR/Bootstrap'),'-B',tmp,'-G','Visual Studio 17 2022','-A','x64'],check=True)
+    subprocess.run(['cmake','--build',tmp,'--config','Release'],check=True)
+    shutil.copyfile(Path(tmp)/'Release/MPStandalone.Bundle.exe',engine/'MPStandalone.Bundle.exe')
+shutil.copyfile(root/'PVR/Bootstrap/RuntimeBootstrap.ps1',engine/'RuntimeBootstrap.ps1')
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))

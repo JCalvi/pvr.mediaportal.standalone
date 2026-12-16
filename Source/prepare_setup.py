@@ -160,7 +160,7 @@ def prepare_setup(repo, mp2, out):
         if rel=='Sections/Project.cs':
             old='labelVersion2.Text = versionInfo.FileVersion +'
             if text.count(old)!=1: raise ValueError('Unexpected Setup version label')
-            text=text.replace(old,'labelVersion2.Text = "1.39.0-1.0.8" +')
+            text=text.replace(old,'labelVersion2.Text = FileVersionInfo.GetVersionInfo(typeof(Project).Assembly.Location).ProductVersion +')
             text=text.replace('InitializeComponent();', '''InitializeComponent();
       labelInfo1.Text = "MediaPortal TV Server Standalone provides digital TV and radio, timeshifting, recordings and EPG for Kodi.";
       labelInfo2.Text = "Based on the MediaPortal TV Engine, modernised for .NET 10 and native 64-bit operation.";

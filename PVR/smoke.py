@@ -15,7 +15,7 @@ host=engine/'MPStandalone.exe'
 bundle=folder/'MPStandalone.Bundle.exe'
 def start():
     now=time.monotonic()
-    rc=subprocess.run([bundle,'--start'],timeout=155).returncode
+    rc=subprocess.run([bundle,'--start'],timeout=425).returncode
     print('Engine start',rc,round(time.monotonic()-now,2),'s',flush=True)
     if rc!=65536+9596: raise RuntimeError('No READY signal or incorrect port')
 try:
@@ -95,9 +95,9 @@ try:
     assert previous.exists() and obsolete.exists() and legacy32.exists(), 'Staging must not prune'
     # Start the old hash-named engine before simulating an add-on upgrade.
     oldhost=previous/'Engine'/'MPStandalone.exe'
-    assert subprocess.run([oldhost,'--addon-start'],timeout=155).returncode==65536+9596
+    assert subprocess.run([oldhost,'--addon-start'],timeout=425).returncode==65536+9596
     try:
-        assert subprocess.run([bundle,'--start'],timeout=155).returncode==131072+9596
+        assert subprocess.run([bundle,'--start'],timeout=425).returncode==131072+9596
         assert previous.exists() and obsolete.exists() and legacy32.exists(), 'Active legacy engine must be retained'
     finally:
         subprocess.run([oldhost,'--stop'],timeout=40,check=True)
@@ -107,6 +107,7 @@ try:
     assert not graph.exists() and custom.exists()
     start()
     assert previous.exists(), 'Previous good runtime must survive repeated starts'
+    assert 'Using runtime ' in (root/'Log'/'RuntimeBootstrap.log').read_text(encoding='utf-8',errors='replace'), 'Native bootstrap must select a Desktop Runtime'
     assert not (root/'AnalogCard').exists(), 'Empty profile must not create analog config folder'
     # Emulate an updated add-on with a different runtime hash. Resolve the
     # actual setup directory in a 64-bit process without opening a GUI in CI.
@@ -116,10 +117,11 @@ try:
     shutil.copy2(bundle,upgrade/bundle.name)
     (upgrade/'runtime.version').write_text('1.0.9')
     shutil.copy2(folder/'runtime.dat',upgrade/'runtime.dat')
-    for suffix in ('.dll','.deps.json','.runtimeconfig.json'):
+    for suffix in ('.Managed.exe','.dll','.deps.json','.runtimeconfig.json'):
         shutil.copy2(folder/('MPStandalone.Bundle'+suffix),upgrade/('MPStandalone.Bundle'+suffix))
+    shutil.copy2(folder/'RuntimeBootstrap.ps1',upgrade/'RuntimeBootstrap.ps1')
     # Staging a different version while current engine runs is safe.
-    assert subprocess.run([upgrade/bundle.name,'--start'],timeout=155).returncode==131072+9596
+    assert subprocess.run([upgrade/bundle.name,'--start'],timeout=425).returncode==131072+9596
     assert previous.exists() and (runtime/'1.0.9').exists()
     # An upgraded setup must still resolve to the active engine, not its own staged files.
     # Use a real .NET 10 test process; Windows PowerShell 5.1 cannot load these assemblies.
