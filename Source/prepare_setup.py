@@ -38,6 +38,22 @@ def prepare_setup(repo, mp2, out):
         if rel=='Dialogs/FormChooseTuningDetailType.Designer.cs':
             import re
             text='\n'.join(line for line in text.split('\n') if not re.search(r'\bmpRadioButton1\b',line))
+        if rel.lower()=='sections/player.cs':
+            # Diagnose intelligent-connect failures and attach the video window after Run.
+            old='        _graphBuilder.Render(pins[0]);'
+            if text.count(old)!=1: raise ValueError('Unexpected preview Render')
+            text=text.replace(old,'''        PinInfo pinInfo;
+        int infoHr = pins[0].QueryPinInfo(out pinInfo);
+        int renderHr = _graphBuilder.Render(pins[0]);
+        IPin peer;
+        int connectedHr = pins[0].ConnectedTo(out peer);
+        Log.WriteFile("Preview: pin {0} info={1:X8} Render={2:X8} ConnectedTo={3:X8}", pinInfo.name, infoHr, renderHr, connectedHr);
+        if (peer != null) Release.ComObject(peer);
+        if (pinInfo.filter != null) Release.ComObject(pinInfo.filter);''')
+            text=text.replace('        _videoWin.put_Visible(OABool.True);','')
+            text=text.replace('        _videoWin.put_Owner(form.Handle);','        Log.WriteFile("Preview: Owner={0:X8}", _videoWin.put_Owner(form.Handle));')
+            text=text.replace('      hr = _mediaCtrl.Run();','      hr = _mediaCtrl.Run();\n      if (_videoWin != null) Log.WriteFile("Preview: Visible={0:X8}", _videoWin.put_Visible(OABool.True));')
+            text=text.replace('      _videoWin.SetWindowPosition(_form.ClientRectangle.X','      if (_videoWin == null) return;\n      _videoWin.SetWindowPosition(_form.ClientRectangle.X')
         if rel=='Sections/TvRecording.cs':
             text=text.replace('InitializeComponent();','InitializeComponent(); tabControl1.TabPages.Remove(tpDiskQuota);')
             a=text.index('      int serverId = 1;',text.index('private static int GetServerId()'))
