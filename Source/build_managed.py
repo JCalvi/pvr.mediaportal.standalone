@@ -61,6 +61,9 @@ def build_managed(repo, work, compile_cs):
     if text.count(old)!=1: raise ValueError('Unexpected analog configuration writer')
     text=text.replace(old,'        Directory.CreateDirectory(Path.GetDirectoryName(fileName));\n'+old)
     analog.write_text(text,encoding='utf-8-sig')
+    # Use the actual 1.39 Card entity, retaining the SQLite-compatible remaining database layer.
+    card = work/T/'TVDatabase/Card.cs'
+    card.write_bytes(subprocess.check_output(['git','-C',str(repo),'show','HEAD:'+T+'TVDatabase/Card.cs']))
     for name,project,refs,framework,flags in PROJECTS:
         proj = work/project
         xml = ET.parse(proj)

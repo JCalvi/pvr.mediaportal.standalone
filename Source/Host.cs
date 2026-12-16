@@ -231,6 +231,14 @@ namespace KodiTV
                     using (var tx = db.BeginTransaction())
                     {
                         command.Transaction = tx;
+                        // Add the upstream 1.39 DVB-C setting without changing the base MP2 schema version.
+                        command.CommandText = "SELECT count(*) FROM pragma_table_info('card') WHERE lower(name)='symbolratemultiplier'";
+                        if (Convert.ToInt32(command.ExecuteScalar()) == 0)
+                        {
+                            command.CommandText = "ALTER TABLE card ADD COLUMN symbolRateMultiplier INTEGER NOT NULL DEFAULT 0";
+                            command.ExecuteNonQuery();
+                            Report("Added DVB-C symbol rate multiplier to SQLite database.");
+                        }
                         // TVE3 derives tuner and EPG controller targets from the server row.
                         if (imported)
                         {
