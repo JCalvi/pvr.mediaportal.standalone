@@ -77,11 +77,11 @@ with tempfile.TemporaryDirectory() as tmp:
                'System.Data System.Xml System.Management System.Windows.Forms System.Drawing')
     from backports import xmltv
     sources,resources=xmltv(args.mp1_source.resolve(),args.mp2_server.resolve(),folder)
-    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression System.IO.Compression.FileSystem",resources)
+    compile_cs("Plugins/XmlTvImport.dll",sources,shared+" Common.Utils.dll SetupControls.dll TvBusinessLayer.dll PluginBase.dll","System.Data System.Drawing System.Web System.Windows.Forms System.Xml System.IO.Compression",resources)
 compile_cs('KodiTV.Integration.Local.dll',[root/'Source/Provider.cs'],'Mediaportal.TV.Server.TVLibrary.IntegrationProvider.Interfaces.dll','')
 compile_cs('MPStandalone.exe',[root/'Source/Host.cs',root/'Source/Lifetime.cs',root/'Source/Backup.cs'],shared+' TvService.dll KodiTV.Integration.Local.dll System.Data.SQLite.dll','System.Data System.Xml System.IO.Compression')
 
-compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.IO.Compression.FileSystem System.Windows.Forms',['-target:winexe'])
+compile_cs('MPStandalone.Bundle.exe',[root/'PVR/Bundle.cs'],'','System.IO.Compression System.Windows.Forms',['-target:winexe'])
 from prepare_plugin import prepare_plugin
 with tempfile.TemporaryDirectory() as tmp:
     sources,resources=prepare_plugin(Path(tmp))

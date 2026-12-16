@@ -83,7 +83,8 @@ static class Bundle
     }
     static void ExtractEngine(string zip,string dest)
     {
-        using (var archive=ZipFile.OpenRead(zip))
+        using (var input=File.Open(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
+        using (var archive=new ZipArchive(input,ZipArchiveMode.Read))
         {
             foreach (string name in new[]{"Settings.config","Engine/Empty.tve3","Engine/Tuning.zip"})
                 if (archive.GetEntry(name)==null) throw new IOException("Missing initialization resource: "+name);
@@ -100,7 +101,10 @@ static class Bundle
                     throw new IOException("Invalid runtime path.");
                 if (name.EndsWith("/")) { Directory.CreateDirectory(target); continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
-                entry.ExtractToFile(target,false);
+                using (var source=entry.Open())
+                using (var output=File.Open(target,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                    source.CopyTo(output);
+                File.SetLastWriteTime(target,entry.LastWriteTime.DateTime);
             }
         }
     }
@@ -115,7 +119,8 @@ static class Bundle
         try
         {
             if (!Complete(dir) || !SafeTree(dir)) return false;
-            using (var archive=ZipFile.OpenRead(zip))
+            using (var input=File.Open(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using (var archive=new ZipArchive(input,ZipArchiveMode.Read))
             using (var hash=SHA256.Create())
             {
                 var expected=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);

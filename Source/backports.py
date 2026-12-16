@@ -36,7 +36,8 @@ def xmltv(repo, mp2, out):
                       sourceFileName = newLoc + (zip.EntryFileNames[0]);
                       destinationFileName = newLoc + "tvguide.xml";
                     }
-                  }''', '''                  using (ZipArchive zip = ZipFile.OpenRead(path))
+                  }''', '''                  using (var input = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                  using (var zip = new ZipArchive(input, ZipArchiveMode.Read))
                   {
                     string root = Path.GetFullPath(newLoc).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
                     string firstFile = null;
@@ -52,7 +53,10 @@ def xmltv(repo, mp2, out):
                         continue;
                       }
                       Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                      entry.ExtractToFile(destination, true);
+                      using (var source = entry.Open())
+                      using (var output = File.Open(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+                        source.CopyTo(output);
+                      File.SetLastWriteTime(destination, entry.LastWriteTime.DateTime);
                       if (firstFile == null) firstFile = destination;
                     }
                     if (RenameFileInZIp && firstFile != null)

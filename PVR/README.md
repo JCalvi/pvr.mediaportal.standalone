@@ -8,8 +8,8 @@ Choose the ZIP matching your Kodi major version. Start Kodi normally. Keep Kodi 
 
 The bundled TV engine supports digital broadcast tuners. Kodi IPTV Simple works independently; analogue and built-in IPTV tuner support are not included.
 
-.NET 10 (version 1.0.9): an installed x64 .NET 10 Desktop Runtime is preferred; otherwise the native bootstrap downloads and verifies a private Microsoft runtime on first launch. No admin access is required. Launch via Kodi or Configure.cmd. If setup fails, check `%LOCALAPPDATA%\MPStandalone\Log\RuntimeBootstrap.log`.
+Version 1.0.10 uses Windows .NET Framework 4.8/4.8.1. No separate .NET 10 download or administrator access is required. Launch via Kodi or Configure.cmd. If setup fails, check `%LOCALAPPDATA%\MPStandalone\Log\MPStandalone.Bundle.log`.
 
 Optional TV preview requires installed x64 DirectShow decoders (LAV Filters x64 recommended). Kodi playback is independent of DirectShow codecs.
 
-When a compatible system-wide .NET 10 x64 Desktop Runtime is available, the launcher prefers it and removes its unused, verified private runtime copies after the TV engine and configuration tool have stopped. It never removes system-wide runtimes or profile data.
+Old private .NET 10 caches from previous releases are retained for rollback. See GUIDE.md in the source repository for safe optional cleanup after testing.

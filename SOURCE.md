@@ -1,6 +1,6 @@
 # Corresponding source and build instructions
 
-This is the source map for MediaPortal PVR Standalone Client 1.0.9 (x64 only). The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. The release tag v1.0.9 and attached source ZIP will contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
+This is the source map for MediaPortal PVR Standalone Client 1.0.10 (x64 only). The local project's GPLv3 source is published at https://github.com/JCalvi/pvr.mediaportal.standalone. The release tag v1.0.10 and attached source ZIP will contain the complete local build scripts, integration code and modifications. BUILDING.md gives the compilation and installation instructions. The instructions below identify the additional corresponding upstream sources; all are obtainable without credentials or payment.
 
 | Component | Exact source |
 | --- | --- |
@@ -14,8 +14,6 @@ This is the source map for MediaPortal PVR Standalone Client 1.0.9 (x64 only). T
 | Kodi 22 development kit | https://github.com/xbmc/xbmc/tree/1ca8866afdedd2784a25258988ac11ff9c1ec79b |
 | TinyXML | https://github.com/robotology-dependencies/tinyxml/tree/f83a543bb42d3c75be3b7c1f9f74e1f8d5e6f86a |
 | Microsoft DirectShow sample comparison | https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168 |
-| Microsoft .NET compatibility packages | https://github.com/dotnet/runtime ; exact restored package IDs, versions, content hashes and upstream package metadata included in Notices/ModernNuGet |
-| Microsoft Windows Desktop Runtime (downloaded separately, not included) | https://github.com/dotnet/runtime ; https://github.com/dotnet/winforms ; https://github.com/dotnet/wpf ; https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json |
 | Apache log4net 3.6.0 | https://release-catalog.apache.org/logging-log4net/3.6.0/index.html |
 | System.Data.SQLite 2.0.5 | https://www.nuget.org/packages/System.Data.SQLite/2.0.5 ; public source repository https://system.data.sqlite.org/home/doc/trunk/www/source.wiki (release-day code check-in 02288a600e; exact package-build revision not independently established) |
 | SourceGear.sqlite3 3.55.0 (native e_sqlite3.dll) | https://www.nuget.org/packages/SourceGear.sqlite3/3.55.0 ; https://sqlite.org/releaselog/3_55_0.html ; https://sqlite.org/src/info/c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985 |

@@ -1,14 +1,14 @@
-name: Publish standalone 1.0.9
-# Trigger the release for the corrected inbox-compatible SHA-512 bootstrap.
+name: Publish standalone 1.0.10
+# Publish only after both warning-free Framework builds and complete smoke tests pass.
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-1.0.9.yml']
+    paths: ['.github/workflows/release-1.0.10.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: standalone-release-1.0.9
+  group: standalone-release-1.0.10
   cancel-in-progress: false
 jobs:
   build:
@@ -28,22 +28,14 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.405'
-      - name: Verify modern desktop runtime
-        shell: pwsh
-        run: |
-          dotnet --info
-          dotnet --list-runtimes
-          if (!(dotnet --list-runtimes | Select-String 'Microsoft.WindowsDesktop.App 10\.0\.')) { throw 'Missing .NET 10 Windows Desktop runtime' }
-      - name: Check build script syntax before compiling
+      - name: Check Framework 4.8 and build script syntax
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          $release = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
+          if ($release -lt 528040) { throw 'Framework 4.8 is required' }
           python -m compileall -q Source PVR Installer build.py
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/PVR/Bootstrap/RuntimeBootstrap.ps1", [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count) { $errors | Out-String | Write-Error }
       - name: Recover exact non-binary inputs
         shell: pwsh
         run: |
@@ -58,11 +50,11 @@ jobs:
           python -m pip install dnfile==0.18.0 dncil==1.0.2
           python build.py ${{ matrix.kodi }} "$env:RUNNER_TEMP\mp2-inputs"
           python PVR/smoke.py native
-          $name = "pvr.mediaportal.standalone-1.0.9-Kodi${{ matrix.kodi }}-windows-x64.zip"
+          $name = "pvr.mediaportal.standalone-1.0.10-Kodi${{ matrix.kodi }}-windows-x64.zip"
           if (-not (Test-Path "dist/$name")) { throw "Wrong release version" }
       - uses: actions/upload-artifact@v6
         with:
-          name: standalone-1.0.9-kodi${{ matrix.kodi }}
+          name: standalone-1.0.10-kodi${{ matrix.kodi }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -70,10 +62,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: net10-dependency-audit-kodi${{ matrix.kodi }}
+          name: framework48-dependency-audit-kodi${{ matrix.kodi }}
           path: |
-            modern-audit/
-            modern-files.json
+            framework-files.json
             dependency-notices/dependency-manifest.json
           if-no-files-found: warn
           retention-days: 30
@@ -89,7 +80,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          pattern: standalone-1.0.9-kodi*
+          pattern: standalone-1.0.10-kodi*
           path: publish
           merge-multiple: true
       - name: Verify assets and archive local corresponding source
@@ -100,14 +91,14 @@ jobs:
           sha256sum -c *.zip.sha256
           test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 2
           cd ..
-          git archive --format=zip --prefix=pvr.mediaportal.standalone-1.0.9-source/ --output=publish/pvr.mediaportal.standalone-1.0.9-source.zip HEAD
+          git archive --format=zip --prefix=pvr.mediaportal.standalone-1.0.10-source/ --output=publish/pvr.mediaportal.standalone-1.0.10-source.zip HEAD
           cp SOURCE.md publish/SOURCE.md
           cd publish
-          sha256sum pvr.mediaportal.standalone-1.0.9-source.zip > pvr.mediaportal.standalone-1.0.9-source.zip.sha256
+          sha256sum pvr.mediaportal.standalone-1.0.10-source.zip > pvr.mediaportal.standalone-1.0.10-source.zip.sha256
       - name: Publish the verified Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create v1.0.9 publish/* --target "$GITHUB_SHA" --title "MediaPortal PVR Standalone Client 1.0.9" --notes-file RELEASE_NOTES.md --latest
+          gh release create v1.0.10 publish/* --target "$GITHUB_SHA" --title "MediaPortal PVR Standalone Client 1.0.10" --notes-file RELEASE_NOTES.md --latest

@@ -6,7 +6,7 @@ Install the Windows x64 add-on matching your Kodi major version, either from the
 
 ## Runtime and upgrade
 
-Version 1.0.9 prefers an installed x64 .NET 10 Desktop Runtime and automatically downloads verified matching Core and Desktop archives if needed. The first start needs internet access if no compatible runtime exists. Private copies are stored under `Runtime\dotnet` in the profile and checked for updates weekly. No administrator access is required. Launch via Kodi or `Configure.cmd`. Back up the profile with Kodi and the engine stopped before upgrading from 1.0.7; the engine also creates update snapshots. Actual migration of existing production profiles has not yet been comprehensively tested.
+Version 1.0.10 uses Windows .NET Framework 4.8 or 4.8.1. No separate .NET 10 download is required. Launch via Kodi or `Configure.cmd`. Back up the profile with Kodi and the engine stopped before upgrading; the engine also creates update snapshots. Actual migration of existing production profiles has not been comprehensively tested.
 
 Optional live TV preview in Configuration requires compatible x64 DirectShow decoders. Install [LAV Filters x64](https://github.com/Nevcairiel/LAVFilters/releases) if video is missing. Kodi playback does not require these codecs.
 
@@ -46,9 +46,9 @@ Open `%LOCALAPPDATA%\MPStandalone` in File Explorer under the same Windows accou
 | `Timeshift\` | Temporary live TV buffer |
 | `Settings.config` | Timeshift path and logging options |
 | `Log\MPStandalone.log` and `Log\MPStandalone.Setup.log` | Engine and configuration diagnostics |
-| `Log\RuntimeBootstrap.log` | Runtime detection and provisioning diagnostics |
+| `Log\MPStandalone.Bundle.log` | Package staging and launch diagnostics |
 
-Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. Runtime contains versioned copies of the x64 engine (for example `Runtime\1.0.9\Engine`). The launcher verifies the staged engine against the installed package and repairs missing or changed files only when the affected engine and configuration are inactive. It retains the active runtime and, when available, one previous known-good x64 cache. It removes recognised obsolete caches only after successful startup, and defers cleanup while another engine or configuration session is active. Unknown folders, reparse points, user-supplied drivers and profile data are left untouched. Runtime can be recreated from the installed add-on; it is not a substitute for a database backup. Only remove it manually when Kodi, Configuration and the TV engine are fully stopped.
+Stop the TV engine before copying or restoring the profile. Back up recordings stored outside it separately. Uninstalling the add-on leaves this profile in place. Runtime contains versioned copies of the x64 engine (for example `Runtime\1.0.10\Engine`). The launcher verifies the staged engine against the installed package and repairs missing or changed files only when the affected engine and configuration are inactive. It retains the active runtime and, when available, one previous known-good x64 cache. It removes recognised obsolete caches only after successful startup, and defers cleanup while another engine or configuration session is active. Unknown folders, reparse points, user-supplied drivers and profile data are left untouched. Runtime can be recreated from the installed add-on; it is not a substitute for a database backup. Only remove it manually when Kodi, Configuration and the TV engine are fully stopped.
 
 The installed add-on package retains the original tuning definitions, XMLTV DTD, default settings and empty database template. They are not duplicated in the runtime cache. The engine creates its private database only if none exists (or imports an eligible MediaPortal database), and restores missing tuning files at startup without overwriting customised ones. Use Kodi or Configure.cmd to start the engine from the installed package.
 
@@ -75,7 +75,7 @@ To return to MP2, stop the TV engine and confirm MPStandalone.exe has exited bef
 
 ## Network settings
 
-The client obtains the active port from the local TV engine at startup. TVServerKodi defaults to port 9596. The configuration utility uses a versioned Windows named pipe restricted to the current Windows user and session. It does not open a TCP listener. Internal engine calls use the controller directly. The bundled plugin and RTSP streaming use IPv4 loopback only. A previously saved LAN streaming address is ignored. No inbound LAN rule is needed for local playback. Remote TV clients cannot connect to this build. Automatic discovery of network OCUR/DRI tuners is disabled. Local Windows tuners and separate Kodi IPTV clients remain available.
+The client obtains the active port from the local TV engine at startup. TVServerKodi defaults to port 9596. The configuration utility uses a versioned Windows named pipe restricted to the current Windows user and session. It does not open a TCP listener. Internal engine calls use the controller directly. The bundled plugin uses IPv4 loopback and local file playback; RTSP streaming is not included. A previously saved LAN streaming address is ignored. No inbound LAN rule is needed for local playback. Remote TV clients cannot connect to this build. Automatic discovery of network OCUR/DRI tuners is disabled. Local Windows tuners and separate Kodi IPTV clients remain available.
 
 ## Hardware and recording previews
 
@@ -89,8 +89,6 @@ Only owners of supported KNC tuners who use vendor-specific CI or satellite cont
 
 The engine skips KNC detection when the helper is absent. If it cannot load the file or find a required function, it skips the vendor controls. To revert, close the engine and remove the optional file. Leave the versioned Runtime folders alone.
 
-## .NET 10 preview prerequisite
+## Reclaim disk space after upgrading
 
-The framework-dependent preview requires the current Microsoft .NET 10 Desktop Runtime for Windows x64. The native filters, named pipe, database and settings retain their current formats. Do not install this preview on a working profile without a backup. Legacy resource conversion, vendor-specific tuner shutdown and hardware testing must be verified before public release.
-
-When a compatible system-wide .NET 10 x64 Desktop Runtime is available, the launcher prefers it and removes its unused, verified private runtime copies after the TV engine and configuration tool have stopped. It never removes system-wide runtimes or profile data.
+An old private .NET 10 runtime from 1.0.8 or 1.0.9 may remain at `%LOCALAPPDATA%\MPStandalone\Runtime\dotnet`. It is not used by 1.0.10, but is retained for rollback. After testing 1.0.10, if you no longer need the old runtime for rollback, close Kodi and Configuration and confirm MPStandalone.exe has exited. Remove only that private dotnet folder. Do not delete the profile or uninstall system-wide .NET runtimes required by other apps.

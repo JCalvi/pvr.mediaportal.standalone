@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.10 — Windows Framework 4.8
+
+- Rebuild the current TVE3 1.39.0 engine against the Windows-included Framework 4.8; remove private modern-runtime provisioning from the installed add-on.
+- Retain x64 native filters, SQLite schema 61, local named-pipe control and existing feature removals.
+- Use ZipArchive streams rather than the incompatible ZIP helper assembly; enforce warning-free C# builds.
+- Verify actual Framework CLR loading, configuration, IPC and absence of private runtime provisioning. Measure installed footprint.
+- Preserve existing private modern-runtime caches for rollback; document optional cleanup.
+
 ## 1.0.9 — Private runtime hotfix
 
 - Download matching .NET Core and Windows Desktop x64 archives separately, verify both SHA-512 checksums and combine them into the private runtime.

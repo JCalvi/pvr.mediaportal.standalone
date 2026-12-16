@@ -2,11 +2,11 @@
 
 This independent project is released under [GPLv3](LICENSE). Upstream components retain their original terms. The binary package includes the corresponding source directions in [SOURCE.md](SOURCE.md), build instructions, attribution and licence texts. It does not include any proprietary tuner-driver helpers.
 
-## 1.0.9 x64 release
+## 1.0.10 x64 release
 
 All MediaPortal/Gentle managed libraries and all shipped native TV-engine filters are compiled from pinned, publicly available sources. SetupTv and XMLTV form resources are generated from editable upstream resources. No inherited MediaPortal executable, filter or managed library remains.
 
-In addition to the Microsoft SDK compatibility assemblies described below, the release uses the following three precompiled DLLs from version-pinned NuGet packages. The build verifies package signatures, records SHA-256 values, verifies staged DLLs against the extracted bytes, and includes packaged upstream notices. This is a new validation, not the earlier 1.0.1 binary identity audit.
+The release uses the following three precompiled DLLs from version-pinned NuGet packages. The build verifies package signatures, records SHA-256 values, verifies staged DLLs against the extracted bytes, and includes packaged upstream notices. This is a new validation, not the earlier 1.0.1 binary identity audit.
 
 | Component | Version | Terms |
 | --- | --- | --- |
@@ -39,3 +39,7 @@ Build #72 passed both Kodi targets with zero warnings and errors; native bootstr
 ## 1.0.9 runtime bootstrap hotfix
 
 Provision both official Microsoft x64 Core and Desktop runtime archives, check their SHA-512 hashes, and remove unused verified private runtime copies when a compatible system installation is present. Release validation includes forced private provisioning on CI. The physical tuner and production-profile tests remain separate.
+
+## 1.0.10 Framework 4.8 release
+
+The current engine uses the Windows Framework 4.8 CLR, without redistributing or downloading a separate runtime. The same signed NuGet package versions are used with the locked Framework-compatible log4net and SQLite member hashes. Both preview targets passed run 49785761131, including actual CLR loading, named-pipe security, configuration and no private runtime provisioning. The owner reported successful physical testing of the preview. The release requires both targets to pass again with compiler warnings treated as errors. XMLTV network downloads and comprehensive production-profile migration remain separate validation areas.

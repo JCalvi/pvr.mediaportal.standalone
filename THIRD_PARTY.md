@@ -115,3 +115,7 @@ Both Kodi versions of the SQLite-only candidate compiled and passed engine start
 ## 1.0.8 update
 
 The preceding audit records historical versions and is not an inventory of the current payload. The 1.0.8 build uses .NET 10 SDK 10.0.405 and version-pinned Microsoft compatibility packages. Exact restored dependency locks, NuGet metadata and licence/notice files accompany the release. Active engine Live555/RTSP, Castle, external database providers, WebEPG engine and obsolete capture implementations are absent from the prepared runtime. Historical notices remain for attribution. See SOURCE.md and DISTRIBUTION.md for the current source map and validation limits.
+
+## 1.0.10 Framework payload
+
+The current payload uses Windows .NET Framework 4.8/4.8.1, not the .NET 10 compatibility packages described above. The signed log4net 3.6.0 net462 and System.Data.SQLite 2.0.5 net471 members and SourceGear.sqlite3 3.55.0 x64 are hash-locked. See SOURCE.md and DISTRIBUTION.md for current source and licensing details.

@@ -36,14 +36,14 @@ def compile_cs(output,sources,references,framework,extra=()):
     test=name in ('CheckKnc','PipeSelfTest','ModernProbe')
     exe=path.suffix.lower()=='.exe'
     flags=['-nologo','-platform:x64','-optimize+','-deterministic+','-langversion:latest',
-           '-nostdlib','-define:TRACE;NETFRAMEWORK;NET48','-out:'+str(ENGINE/path)]
+           '-nostdlib','-warnaserror+','-define:TRACE;NETFRAMEWORK;NET48','-out:'+str(ENGINE/path)]
     if not exe: flags.append('-target:library')
     if name in ('MPStandalone','MPStandalone.Setup'):
         flags.append('-win32manifest:'+str(ROOT/'Source/Filters.manifest'))
     refs=set(('mscorlib System System.Core System.Configuration System.Data System.Xml '
               'System.Xml.Linq System.Data.DataSetExtensions System.Runtime.Serialization '
               'System.Net.Http System.Drawing System.Windows.Forms System.Security '
-              'System.IO.Compression System.IO.Compression.FileSystem Microsoft.CSharp '
+              'System.IO.Compression Microsoft.CSharp '
               +framework).split())
     for ref in sorted(refs):
         file=FRAMEWORK/(ref+'.dll')
